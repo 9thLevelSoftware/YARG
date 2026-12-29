@@ -145,6 +145,7 @@ namespace YARG.Menu.MusicLibrary
         private MusicLibraryPopupMenu _popupMenu;
 
         private DrumChartEditor _drumChartEditor;
+        private bool _hidSidebarForEditor;
         [SerializeField]
         private LayoutElement _helpBarSpacer;
 
@@ -1071,6 +1072,13 @@ namespace YARG.Menu.MusicLibrary
             }
 
             _drumChartEditor.Open(song);
+            if (_drumChartEditor.gameObject.activeSelf)
+            {
+                // The sidebar would still take the pointer around the editor's edges
+                SetSidebarDifficultiesVisible(false);
+                _sidebar.gameObject.SetActive(false);
+                _hidSidebarForEditor = true;
+            }
         }
 
         private void ClearPreview()
@@ -1107,6 +1115,14 @@ namespace YARG.Menu.MusicLibrary
 
         protected void Update()
         {
+            if (_hidSidebarForEditor && !_drumChartEditor.gameObject.activeSelf)
+            {
+                _hidSidebarForEditor = false;
+                _sidebar.gameObject.SetActive(true);
+                SetSidebarDifficultiesVisible(true);
+                _sidebar.UpdateSidebar(true);
+            }
+
             if (_needsNavigationSchemeRefresh && !IsNavigationSchemeBlocked())
             {
                 _needsNavigationSchemeRefresh = false;

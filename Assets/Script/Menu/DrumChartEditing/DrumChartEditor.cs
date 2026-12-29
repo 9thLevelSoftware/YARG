@@ -53,17 +53,24 @@ namespace YARG.Menu.DrumChartEditing
         private const string LOCALIZATION_KEY = "Menu.DrumChartEditor";
 
         // The menu's button bar covers the bottom of the content area
-        private const float BOTTOM_BAR_HEIGHT = 62f;
+        private const float BOTTOM_BAR_HEIGHT = 108f;
+
+        // Above the canvases of the music library, which go up to 106, and below dialogs and toasts
+        private const int SORTING_ORDER = 107;
 
         // How far up the grid the current position is, so that some of what was just played stays visible
         private const float PLAYHEAD = 0.15f;
 
-        private const float NOTE_HEIGHT = 18f;
+        private const float MIN_NOTE_HEIGHT = 9f;
+        private const float MAX_NOTE_HEIGHT = 18f;
         private const float MIN_LINE_DISTANCE = 7f;
 
         private const float DEFAULT_BEAT_HEIGHT = 120f;
         private const float MIN_BEAT_HEIGHT = 40f;
         private const float MAX_BEAT_HEIGHT = 480f;
+
+        // The audio stops a moment before the length it reports
+        private const double END_TOLERANCE = 0.05;
 
         private const int MAX_UNDO = 100;
 
@@ -134,6 +141,8 @@ namespace YARG.Menu.DrumChartEditing
         private bool _isDirty;
         private bool _isPlaying;
         private double _tick;
+        // Where the audio was last told to play from
+        private double _playStart;
         private double _length;
         private float _beatHeight = DEFAULT_BEAT_HEIGHT;
         private Brush _brush;
@@ -142,6 +151,8 @@ namespace YARG.Menu.DrumChartEditing
         private int _speedIndex;
 
         private InstrumentDifficulty<DrumNote> Notes => _track.GetDifficulty(_difficulty);
+        // Shrinks when zoomed out, so that notes close together stay apart
+        private float NoteHeight => Mathf.Clamp(_beatHeight * 0.2f, MIN_NOTE_HEIGHT, MAX_NOTE_HEIGHT);
         private float PixelsPerTick => _beatHeight / _chart.Resolution;
         private uint SnapTicks => Math.Max(1, _chart.Resolution * 4 / (uint) Snaps[_snapIndex]);
         private double AudioOffset => _song.SongOffsetSeconds +
@@ -157,6 +168,11 @@ namespace YARG.Menu.DrumChartEditing
 
             // The parent may arrange its children, which must not affect an overlay
             panel.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+
+            var canvas = panel.gameObject.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = SORTING_ORDER;
+            panel.gameObject.AddComponent<GraphicRaycaster>();
 
             panel.gameObject.SetActive(false);
             var editor = panel.gameObject.AddComponent<DrumChartEditor>();
@@ -184,6 +200,11 @@ namespace YARG.Menu.DrumChartEditing
             _position.text = Localize.Key(LOCALIZATION_KEY, "Loading");
             transform.SetAsLastSibling();
             gameObject.SetActive(true);
+
+            // Unity ignores this on a canvas that isn't active in a scene yet
+            var canvas = GetComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = SORTING_ORDER;
 
             _navigationScheme = new NavigationScheme(new()
             {
@@ -296,12 +317,13 @@ namespace YARG.Menu.DrumChartEditing
             if (_isPlaying)
             {
                 double position = _mixer.GetPosition();
-                if (position >= _mixer.Length)
+                if (position >= _mixer.Length - END_TOLERANCE)
                 {
                     SetPlaying(false);
                 }
 
-                _tick = TimeToTick(position - AudioOffset);
+                // Right after starting, slowed down audio can report a position from before where it started
+                _tick = Math.Max(_playStart, TimeToTick(position - AudioOffset));
             }
 
             Render();
@@ -354,6 +376,7 @@ namespace YARG.Menu.DrumChartEditing
 
         private void SeekAudio()
         {
+            _playStart = _tick;
             double time = _chart.SyncTrack.TickToTime((uint) _tick) + AudioOffset;
             _mixer.SetPosition(Math.Clamp(time, 0, Math.Max(0, _mixer.Length - 0.1)));
         }
@@ -634,7 +657,7 @@ namespace YARG.Menu.DrumChartEditing
         private DrumNote FindNoteAt(float y, FourLaneDrumPad pad)
         {
             DrumNote nearest = null;
-            float nearestDistance = NOTE_HEIGHT * 0.6f;
+            float nearestDistance = NoteHeight * 0.6f;
             foreach (var chord in Notes.Notes)
             {
                 float distance = Mathf.Abs(GetY(chord.Tick) - y);
@@ -665,8 +688,8 @@ namespace YARG.Menu.DrumChartEditing
         #region Rendering
         private void Render()
         {
-            double firstTick = GetTick(-NOTE_HEIGHT);
-            double lastTick = GetTick(_grid.rect.height + NOTE_HEIGHT);
+            double firstTick = GetTick(-NoteHeight);
+            double lastTick = GetTick(_grid.rect.height + NoteHeight);
             HideViews(RenderLines(firstTick, lastTick), RenderNotes(firstTick, lastTick));
 
             double time = _chart.SyncTrack.TickToTime((uint) _tick);
@@ -775,7 +798,7 @@ namespace YARG.Menu.DrumChartEditing
         {
             // Ghosts are small and accents have a white border, as on the highway
             float width = _grid.rect.width / Lanes.Length * (note.IsGhost ? 0.4f : 0.85f);
-            float height = note.IsGhost ? NOTE_HEIGHT * 0.7f : NOTE_HEIGHT;
+            float height = note.IsGhost ? NoteHeight * 0.7f : NoteHeight;
             var color = ColorProfile.Default.FourLaneDrums
                 .GetFretColor(DrumsHighwaySpecs.PRO_DRUMS_SPECS[Lanes[lane].Item].ColorIndex).ToUnityColor();
 
@@ -797,8 +820,8 @@ namespace YARG.Menu.DrumChartEditing
             var body = CreateImage("Body", border.transform, Color.white);
             body.raycastTarget = false;
             SetAnchors(body.rectTransform, Vector2.zero, Vector2.one);
-            body.rectTransform.offsetMin = new Vector2(3f, 3f);
-            body.rectTransform.offsetMax = new Vector2(-3f, -3f);
+            body.rectTransform.offsetMin = new Vector2(2f, 2f);
+            body.rectTransform.offsetMax = new Vector2(-2f, -2f);
 
             var label = CreateText("Label", border.transform, string.Empty, 24f);
             label.enableAutoSizing = false;
