@@ -69,8 +69,13 @@ namespace YARG.Menu.DrumChartEditing
         private const float MIN_BEAT_HEIGHT = 40f;
         private const float MAX_BEAT_HEIGHT = 480f;
 
-        // The audio stops a moment before the length it reports
-        private const double END_TOLERANCE = 0.05;
+        // The audio stops a moment before the length it reports, and slowed down audio stops even earlier. This close to
+        // the end, a position that stays the same for a while means that the song is over.
+        private const double END_RANGE = 1;
+        private const float END_WAIT = 0.25f;
+
+        // How far the audio may get ahead of the clock
+        private const double AUDIO_LEEWAY = 0.03;
 
         private const int MAX_UNDO = 100;
 
@@ -141,8 +146,11 @@ namespace YARG.Menu.DrumChartEditing
         private bool _isDirty;
         private bool _isPlaying;
         private double _tick;
-        // Where the audio was last told to play from
+        // Where and when the audio was last told to play from
         private double _playStart;
+        private float _playStartClock;
+        private double _lastAudioPosition;
+        private float _lastAudioMove;
         private double _length;
         private float _beatHeight = DEFAULT_BEAT_HEIGHT;
         private Brush _brush;
@@ -316,14 +324,7 @@ namespace YARG.Menu.DrumChartEditing
 
             if (_isPlaying)
             {
-                double position = _mixer.GetPosition();
-                if (position >= _mixer.Length - END_TOLERANCE)
-                {
-                    SetPlaying(false);
-                }
-
-                // Right after starting, slowed down audio can report a position from before where it started
-                _tick = Math.Max(_playStart, TimeToTick(position - AudioOffset));
+                UpdatePlayback();
             }
 
             Render();
@@ -365,6 +366,29 @@ namespace YARG.Menu.DrumChartEditing
             _playLabel.text = Localize.Key(LOCALIZATION_KEY, playing ? "Pause" : "Play");
         }
 
+        private void UpdatePlayback()
+        {
+            float clock = Time.realtimeSinceStartup;
+            double position = _mixer.GetPosition();
+            if (position != _lastAudioPosition)
+            {
+                _lastAudioPosition = position;
+                _lastAudioMove = clock;
+            }
+
+            // Just after a seek, the audio can report a position from before or well past where it really is
+            double start = GetAudioTime(_playStart);
+            double furthest = start + (clock - _playStartClock) * Speeds[_speedIndex] / 100 + AUDIO_LEEWAY;
+            position = Math.Clamp(position, start, furthest);
+            _tick = Math.Max(_playStart, TimeToTick(position - AudioOffset));
+
+            if (position >= _mixer.Length ||
+                (position >= _mixer.Length - END_RANGE && clock - _lastAudioMove >= END_WAIT))
+            {
+                SetPlaying(false);
+            }
+        }
+
         private void MoveTo(double tick)
         {
             _tick = Math.Clamp(tick, 0, TimeToTick(_length));
@@ -376,9 +400,20 @@ namespace YARG.Menu.DrumChartEditing
 
         private void SeekAudio()
         {
+            _mixer.SetPosition(GetAudioTime(_tick));
+            StartClock();
+        }
+
+        private void StartClock()
+        {
             _playStart = _tick;
-            double time = _chart.SyncTrack.TickToTime((uint) _tick) + AudioOffset;
-            _mixer.SetPosition(Math.Clamp(time, 0, Math.Max(0, _mixer.Length - 0.1)));
+            _playStartClock = _lastAudioMove = Time.realtimeSinceStartup;
+        }
+
+        private double GetAudioTime(double tick)
+        {
+            double time = _chart.SyncTrack.TickToTime((uint) tick) + AudioOffset;
+            return Math.Clamp(time, 0, Math.Max(0, _mixer.Length - 0.1));
         }
 
         private void NextSpeed()
@@ -389,6 +424,7 @@ namespace YARG.Menu.DrumChartEditing
             }
 
             _speedIndex = (_speedIndex + 1) % Speeds.Length;
+            StartClock();
             _mixer.SetPlaybackSpeed(Speeds[_speedIndex] / 100f, 0f, false);
             _speedLabel.text = Localize.KeyFormat((LOCALIZATION_KEY, "Speed"), Speeds[_speedIndex]);
         }
