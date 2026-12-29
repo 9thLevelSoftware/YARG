@@ -33,7 +33,7 @@ namespace YARG.Menu.HighwayConfiguration
         private const float ART_SCALE = 0.5f;
 
         private const float KICK_Y = 0.4f;
-        private const float MIN_PIECE_DISTANCE = 0.1f;
+        private const float MIN_PIECE_DISTANCE = 0.08f;
 
         // The menu's button bar covers the bottom of the content area
         private const float BOTTOM_BAR_HEIGHT = 62f;
@@ -76,6 +76,17 @@ namespace YARG.Menu.HighwayConfiguration
             { DrumKitPieceType.Snare,    new(0.44f,  184f, 84f) },
             { DrumKitPieceType.FloorTom, new(0.4f,   172f, 95f) },
             { DrumKitPieceType.Kick,     new(KICK_Y, 93f,  128f) },
+        };
+
+        // Where added pieces go, in order of preference
+        private static readonly Dictionary<DrumKitPieceType, float[]> PieceSlots = new()
+        {
+            { DrumKitPieceType.Snare,    new[] { 0.37f, 0.3f } },
+            { DrumKitPieceType.HiHat,    new[] { 0.25f, 0.18f } },
+            { DrumKitPieceType.RackTom,  new[] { 0.44f, 0.56f, 0.33f } },
+            { DrumKitPieceType.FloorTom, new[] { 0.65f, 0.78f, 0.9f } },
+            { DrumKitPieceType.Crash,    new[] { 0.325f, 0.64f, 0.2f } },
+            { DrumKitPieceType.Ride,     new[] { 0.73f, 0.84f } },
         };
 
         private readonly Dictionary<DrumKitPieceType, Button> _addButtons = new();
@@ -205,24 +216,28 @@ namespace YARG.Menu.HighwayConfiguration
 
         private void AddPiece(DrumKitPieceType type)
         {
-            _kit.Pieces.Add(new DrumKitPiece(type, FindFreePosition()));
+            _kit.Pieces.Add(new DrumKitPiece(type, FindSlot(type)));
             Render();
         }
 
         /// <summary>
-        /// Finds the middle of the stage, or the most open spot on it if something is already there.
+        /// Finds the first usual place for a piece that nothing else is in, or the most open one if they're all taken.
         /// </summary>
-        private float FindFreePosition()
+        private float FindSlot(DrumKitPieceType type)
         {
-            if (DistanceToNearest(0.5f) >= MIN_PIECE_DISTANCE)
+            var slots = PieceSlots[type];
+            return slots.Where(i => DistanceToNearest(i) >= MIN_PIECE_DISTANCE)
+                .DefaultIfEmpty(slots.OrderByDescending(DistanceToNearest).First())
+                .First();
+
+            float DistanceToNearest(float x)
             {
-                return 0.5f;
+                var position = new Vector2(x, PieceLooks[type].Y);
+                return _kit.Pieces
+                    .Select(i => Vector2.Distance(position, new Vector2(i.X, i.Y ?? PieceLooks[i.Type].Y)))
+                    .DefaultIfEmpty(1f)
+                    .Min();
             }
-
-            return Enumerable.Range(5, 41).Select(i => i / 50f).OrderByDescending(DistanceToNearest).First();
-
-            float DistanceToNearest(float x) =>
-                _kit.Pieces.Select(i => Mathf.Abs(i.X - x)).DefaultIfEmpty(1f).Min();
         }
 
         private void RemovePiece(DrumKitPiece piece)
@@ -331,13 +346,14 @@ namespace YARG.Menu.HighwayConfiguration
             background.rectTransform.anchoredPosition = new Vector2(0f, -look.Radius * 0.4f);
             var label = CreateText("Label", background.transform, GetPieceName(piece.Type), 22f);
             label.textWrappingMode = TextWrappingModes.NoWrap;
-            SetAnchors(label.rectTransform, Vector2.zero, Vector2.one);
-            background.rectTransform.sizeDelta = new Vector2(look.Radius * 1.25f, 28f);
+            SetAnchors(label.rectTransform, new(0.06f, 0f), new(0.94f, 1f));
+            background.rectTransform.sizeDelta = new Vector2(look.Radius * 1.4f, 28f);
 
             var remove = CreateButton("Remove", image.transform, "X", ButtonColor, () => RemovePiece(piece));
             var removeTransform = (RectTransform) remove.transform;
+            // In the middle, where neither the edge of the stage nor a neighboring piece covers it
             removeTransform.anchorMin = removeTransform.anchorMax = center;
-            removeTransform.anchoredPosition = new Vector2(look.Radius * 0.85f, look.Radius * 0.65f);
+            removeTransform.anchoredPosition = new Vector2(0f, look.Radius * 0.5f);
             removeTransform.sizeDelta = new Vector2(32f, 32f);
         }
 
@@ -373,13 +389,24 @@ namespace YARG.Menu.HighwayConfiguration
         /// </summary>
         private void SortPieces()
         {
-            var pieces = _piecesRoot.Cast<RectTransform>()
-                .OrderByDescending(i => i.anchorMin.y * ART_STAGE_HEIGHT - PieceLooks[Enum.Parse<DrumKitPieceType>(i.name)].Ground)
-                .ToList();
+            var pieces = _piecesRoot.Cast<RectTransform>().OrderByDescending(GetDepth).ToList();
             for (int i = 0; i < pieces.Count; i++)
             {
                 pieces[i].SetSiblingIndex(i);
             }
+        }
+
+        private static float GetDepth(RectTransform piece)
+        {
+            var type = Enum.Parse<DrumKitPieceType>(piece.name);
+            float depth = piece.anchorMin.y * ART_STAGE_HEIGHT - PieceLooks[type].Ground;
+
+            // The kick is big enough to hide a drum completely, so only cymbal stands can go behind it
+            if (type is not (DrumKitPieceType.Kick or DrumKitPieceType.Crash or DrumKitPieceType.Ride))
+            {
+                depth = Mathf.Min(depth, KICK_Y * ART_STAGE_HEIGHT - PieceLooks[DrumKitPieceType.Kick].Ground - 1f);
+            }
+            return depth;
         }
 
         private static Sprite LoadArt(string name)
@@ -467,8 +494,8 @@ namespace YARG.Menu.HighwayConfiguration
     /// </summary>
     public class DrumKitPieceHandle : MonoBehaviour, IBeginDragHandler, IDragHandler
     {
-        private static readonly Vector2 Min = new(0.04f, 0.25f);
-        private static readonly Vector2 Max = new(0.96f, 0.9f);
+        private static readonly Vector2 Min = new(0.07f, 0.25f);
+        private static readonly Vector2 Max = new(0.93f, 0.88f);
 
         private RectTransform _transform;
         private DrumKitPiece _piece;

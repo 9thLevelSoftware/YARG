@@ -76,6 +76,8 @@ namespace YARG.Gameplay.Visuals
                 }
             }
 
+            UpdateOpenHiHatMarker();
+
             // Set note color
             UpdateColor();
         }
