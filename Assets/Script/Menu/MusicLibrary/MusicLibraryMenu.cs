@@ -14,6 +14,7 @@ using YARG.Core.Song;
 using YARG.Helpers;
 using YARG.Helpers.Extensions;
 using YARG.Localization;
+using YARG.Menu.DrumChartEditing;
 using YARG.Menu.Filters;
 using YARG.Menu.ListMenu;
 using YARG.Menu.Navigation;
@@ -142,6 +143,8 @@ namespace YARG.Menu.MusicLibrary
         protected Sidebar _sidebar;
         [SerializeField]
         private MusicLibraryPopupMenu _popupMenu;
+
+        private DrumChartEditor _drumChartEditor;
         [SerializeField]
         private LayoutElement _helpBarSpacer;
 
@@ -1023,6 +1026,9 @@ namespace YARG.Menu.MusicLibrary
             if (_popupMenu != null && _popupMenu.gameObject.activeSelf)
                 return true;
 
+            if (_drumChartEditor != null && _drumChartEditor.gameObject.activeSelf)
+                return true;
+
             if (DialogManager.Instance != null && DialogManager.Instance.IsDialogShowing)
                 return true;
 
@@ -1054,6 +1060,17 @@ namespace YARG.Menu.MusicLibrary
 
             _needsNavigationSchemeRefresh = false;
             SetNavigationScheme();
+        }
+
+        public void OpenDrumChartEditor(SongEntry song)
+        {
+            StopPreview();
+            if (_drumChartEditor == null)
+            {
+                _drumChartEditor = DrumChartEditor.Create(transform, GetComponentInChildren<TextMeshProUGUI>(true).font);
+            }
+
+            _drumChartEditor.Open(song);
         }
 
         private void ClearPreview()

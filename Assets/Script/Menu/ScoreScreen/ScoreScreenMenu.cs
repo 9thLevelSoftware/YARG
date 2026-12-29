@@ -413,6 +413,7 @@ namespace YARG.Menu.ScoreScreen
                 return true;
             }
 
+            DrumChartEditContainer.LoadForReplay(replayEntry)?.ApplyTo(chart);
             if (replayEntry.CensorshipEnabled)
             {
                 chart.ApplyCensorship();

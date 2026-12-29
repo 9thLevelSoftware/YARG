@@ -570,6 +570,7 @@
                     "RemoveFromFavorites": "Remove From Favorites",
                     "RemoveFromSetlist": "Remove From Setlist",
                     "RemoveFromPlaylist": "Remove From Playlist",
+                    "EditDrumChart": "Edit Drum Chart",
                     "CreateNewPlaylist": "Create New...",
                     "RenamePlaylist": "Rename Playlist",
                     "DeleteSetlist": "Delete Setlist",
@@ -1525,6 +1526,43 @@
                 "Epic": "Epic (Over 7 Min)"
             },
             "Playlists": "Playlists"
+        },
+        "DrumChartEditor": {
+            "Loading": "Loading...",
+            "LoadFailed": "This song's drum chart couldn't be loaded.",
+            "Damaged": "Your saved changes to this song can't be read, so the editor won't replace them. The file is {0}",
+            "SaveFailed": "Your changes to this drum chart couldn't be saved.",
+            "Hint": "Click a note to change it, or an empty spot to add one. Drag a box to change many notes at once. Scroll to move through the song.\n\nDynamics apply to every difficulty that has the note. Your song files never change.",
+            "Play": "Play",
+            "Pause": "Pause",
+            "Speed": "Speed: {0}%",
+            "Difficulty": "Difficulty: {0}",
+            "Snap": "Grid: 1/{0}",
+            "ZoomIn": "Zoom +",
+            "ZoomOut": "Zoom -",
+            "Undo": "Undo",
+            "SoftSnares": "Suggest Ghosts ({0})",
+            "Reset": "Back to Original",
+            "Done": "Save and Close",
+            "Position": "Measure {0}   {1} / {2}   {3}",
+            "Brush": {
+                "Normal": "Normal",
+                "Ghost": "Ghost",
+                "Accent": "Accent",
+                "OpenHiHat": "Open Hi-Hat",
+                "ClosedHiHat": "Closed Hi-Hat",
+                "Erase": "Erase"
+            },
+            "Lane": {
+                "Kick": "Kick",
+                "RedDrum": "Snare",
+                "YellowCymbal": "Hi-Hat",
+                "YellowDrum": "Tom 1",
+                "BlueDrum": "Tom 2",
+                "GreenDrum": "Floor Tom",
+                "BlueCymbal": "Ride",
+                "GreenCymbal": "Crash"
+            }
         },
         "DrumKitBuilder": {
             "Open": "Build My Drum Set",

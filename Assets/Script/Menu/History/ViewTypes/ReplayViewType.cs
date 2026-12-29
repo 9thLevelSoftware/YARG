@@ -142,6 +142,11 @@ namespace YARG.Menu.History
         private static SongChart? LoadReplayChart(SongEntry song, ReplayInfo entry)
         {
             var chart = song.LoadChart();
+            if (chart != null)
+            {
+                DrumChartEditContainer.LoadForReplay(entry)?.ApplyTo(chart);
+            }
+
             if (entry.CensorshipEnabled)
             {
                 chart?.ApplyCensorship();
