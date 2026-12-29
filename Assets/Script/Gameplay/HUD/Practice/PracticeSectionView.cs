@@ -74,7 +74,7 @@ namespace YARG.Gameplay.HUD
             _button.interactable = true;
 
             // Set text
-            _sectionName.text = PracticeSectionHelper.ParseSectionName(section.Name);
+            _sectionName.text = _practiceSectionMenu.GetName(section);
             if (highlighted || between)
             {
                 _sectionName.color = _highlightedTextColor;

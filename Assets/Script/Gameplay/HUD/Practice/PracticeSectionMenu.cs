@@ -1,13 +1,17 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using YARG.Assets.Script.Helpers;
 using YARG.Audio;
 using YARG.Core.Audio;
 using YARG.Core.Chart;
 using YARG.Core.Input;
+using YARG.Gameplay.Player;
+using YARG.Localization;
 using YARG.Menu.Navigation;
 using YARG.Settings;
 
@@ -24,6 +28,12 @@ namespace YARG.Gameplay.HUD
 
         private bool _navigationPushed;
         private bool _allowWrapAround;
+
+        // Grooves and fills of the drum chart, from easy to hard, as sections with their final names
+        private List<Section> _phrases;
+        private List<Section> _chartSections;
+
+        private bool IsShowingPhrases => _phrases is not null && _sections == _phrases;
 
         private List<Section> _sections;
         public IReadOnlyList<Section> Sections => _sections;
@@ -128,7 +138,8 @@ namespace YARG.Gameplay.HUD
 
         protected override void OnChartLoaded(SongChart chart)
         {
-            _sections = chart.Sections;
+            _chartSections = chart.Sections;
+            _sections = _chartSections;
             _finalTick = chart.GetLastTick();
             _finalChartTime = chart.SyncTrack.TickToTime(_finalTick);
 
@@ -139,9 +150,60 @@ namespace YARG.Gameplay.HUD
         {
             FirstSelectedIndex = null;
             LastSelectedIndex = null;
+            FindPhrases();
             RegisterNavigationScheme();
             UpdateSectionViews();
             UpdatePreviewAudio();
+        }
+
+        private void FindPhrases()
+        {
+            // The players don't exist yet when the chart is loaded
+            if (_phrases is not null || GameManager.Players is null)
+            {
+                return;
+            }
+
+            var chart = GameManager.Chart;
+            var player = GameManager.Players.OfType<DrumsPlayer>().FirstOrDefault();
+            var phrases = player != null ? player.FindPhrases(chart) : new List<DrumPhrase>();
+
+            _phrases = new List<Section>();
+            foreach (var group in phrases.GroupBy(i => i.Type).OrderBy(i => i.Key))
+            {
+                int number = 1;
+                foreach (var phrase in group.OrderBy(i => i.Difficulty))
+                {
+                    double time = chart.SyncTrack.TickToTime(phrase.PracticeTick);
+                    string name = Localize.KeyFormat(("Gameplay.Practice.Lessons", phrase.Type), number++,
+                        TimeSpan.FromSeconds(time).ToString(@"m\:ss"), phrase.Count);
+                    _phrases.Add(new Section(name, time, phrase.PracticeTick)
+                    {
+                        TimeLength = chart.SyncTrack.TickToTime(phrase.PracticeTickEnd) - time,
+                        TickLength = phrase.PracticeTickEnd - phrase.PracticeTick,
+                    });
+                }
+            }
+        }
+
+        public string GetName(Section section)
+        {
+            return IsShowingPhrases ? section.Name : PracticeSectionHelper.ParseSectionName(section.Name);
+        }
+
+        private void TogglePhrases()
+        {
+            FirstSelectedIndex = null;
+            LastSelectedIndex = null;
+            _sections = IsShowingPhrases ? _chartSections : _phrases;
+
+            // Its name says what it switches to
+            Navigator.Instance.PopScheme();
+            _navigationPushed = false;
+            RegisterNavigationScheme();
+
+            _allowWrapAround = false;
+            HoveredIndex = 0;
         }
 
         private void UpdateSectionViews()
@@ -156,7 +218,7 @@ namespace YARG.Gameplay.HUD
         {
             if (_navigationPushed) return;
 
-            _ = Navigator.Instance.PushScheme(new NavigationScheme(new()
+            var entries = new List<NavigationScheme.Entry>
             {
                 new NavigationScheme.Entry(MenuAction.Green, "Menu.Common.Confirm", Confirm),
                 new NavigationScheme.Entry(MenuAction.Red, "Menu.Common.Back", Back),
@@ -168,8 +230,16 @@ namespace YARG.Gameplay.HUD
                     _allowWrapAround = !ctx.IsRepeat && SettingsManager.Settings.WrapAroundNavigation.Value;
                     HoveredIndex++;
                 })
-            }, false));
+            };
 
+            if (_phrases is { Count: > 0 })
+            {
+                entries.Add(new NavigationScheme.Entry(MenuAction.Yellow,
+                    IsShowingPhrases ? "Gameplay.Practice.Lessons.ShowSections" : "Gameplay.Practice.Lessons.ShowLessons",
+                    TogglePhrases));
+            }
+
+            _ = Navigator.Instance.PushScheme(new NavigationScheme(entries, false));
 
             _navigationPushed = true;
         }
@@ -203,6 +273,13 @@ namespace YARG.Gameplay.HUD
 
         private void Confirm()
         {
+            if (IsShowingPhrases)
+            {
+                GameManager.PracticeManager.SetLesson(_sections[HoveredIndex]);
+                GameManager.Resume();
+                return;
+            }
+
             if (FirstSelectedIndex == null)
             {
                 FirstSelectedIndex = HoveredIndex;

@@ -283,6 +283,16 @@ namespace YARG.Gameplay.Player
             return instrumentDifficulty;
         }
 
+        /// <summary>
+        /// Finds the grooves and fills of the part this player is playing.
+        /// </summary>
+        public List<DrumPhrase> FindPhrases(SongChart chart)
+        {
+            return Player.Profile.CurrentInstrument is Instrument.ProDrums or Instrument.FourLaneDrums
+                ? DrumPhraseFinder.Find(GetNotes(chart), chart.SyncTrack)
+                : new List<DrumPhrase>();
+        }
+
         protected override DrumsEngine CreateEngine()
         {
             var mode = Player.Profile.CurrentInstrument switch
