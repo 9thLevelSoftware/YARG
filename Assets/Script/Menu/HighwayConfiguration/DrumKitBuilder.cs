@@ -26,14 +26,20 @@ namespace YARG.Menu.HighwayConfiguration
         private const string LOCALIZATION_KEY = "Menu.DrumKitBuilder";
 
         private const int MAX_TOMS = 3;
-        private const float PIECE_SIZE = 110f;
+        private const string ART_PATH = "DrumKitBuilder/";
+
+        // The art is made for a stage of this height, and is twice the size it's shown at
+        private const float ART_STAGE_HEIGHT = 648f;
+        private const float ART_SCALE = 0.5f;
+
+        private const float KICK_Y = 0.4f;
         private const float MIN_PIECE_DISTANCE = 0.1f;
 
         // The menu's button bar covers the bottom of the content area
         private const float BOTTOM_BAR_HEIGHT = 62f;
 
         private static readonly Color PanelColor = new(0.07f, 0.08f, 0.13f, 1f);
-        private static readonly Color StageColor = new(0.12f, 0.14f, 0.21f, 1f);
+        private static readonly Color LabelColor = new(0.04f, 0.05f, 0.08f, 0.8f);
         private static readonly Color ButtonColor = new(0.2f, 0.24f, 0.36f, 1f);
         private static readonly Color ConfirmColor = new(0.09f, 0.55f, 0.42f, 1f);
 
@@ -43,24 +49,42 @@ namespace YARG.Menu.HighwayConfiguration
             DrumKitPieceType.FloorTom, DrumKitPieceType.Crash, DrumKitPieceType.Ride,
         };
 
-        // How far up the stage each piece is drawn. Only the horizontal position matters for the lanes.
-        private static readonly Dictionary<DrumKitPieceType, float> PieceHeights = new()
+        private readonly struct PieceLook
         {
-            { DrumKitPieceType.Crash, 0.82f },
-            { DrumKitPieceType.Ride, 0.7f },
-            { DrumKitPieceType.RackTom, 0.52f },
-            { DrumKitPieceType.HiHat, 0.4f },
-            { DrumKitPieceType.Snare, 0.24f },
-            { DrumKitPieceType.FloorTom, 0.24f },
+            /// <summary>Where the playing surface sits on the stage by default.</summary>
+            public readonly float Y;
+            /// <summary>How far below its playing surface the piece meets the floor. Decides what covers what.</summary>
+            public readonly float Ground;
+            /// <summary>Half the width of the playing surface.</summary>
+            public readonly float Radius;
+
+            public PieceLook(float y, float ground, float radius)
+            {
+                Y = y;
+                Ground = ground;
+                Radius = radius;
+            }
+        }
+
+        private static readonly Dictionary<DrumKitPieceType, PieceLook> PieceLooks = new()
+        {
+            { DrumKitPieceType.Crash,    new(0.8f,   300f, 91f) },
+            { DrumKitPieceType.Ride,     new(0.7f,   257f, 114f) },
+            // Hangs in front of the kick, rather than standing on the floor
+            { DrumKitPieceType.RackTom,  new(0.67f,  330f, 72f) },
+            { DrumKitPieceType.HiHat,    new(0.58f,  245f, 80f) },
+            { DrumKitPieceType.Snare,    new(0.44f,  184f, 84f) },
+            { DrumKitPieceType.FloorTom, new(0.4f,   172f, 95f) },
+            { DrumKitPieceType.Kick,     new(KICK_Y, 93f,  128f) },
         };
 
         private readonly Dictionary<DrumKitPieceType, Button> _addButtons = new();
-        private readonly Dictionary<DrumKitPiece, Image> _pieceImages = new();
+        // The part of each piece that takes the color of its lane
+        private readonly Dictionary<DrumKitPiece, Image> _pieceTints = new();
 
         private TMP_FontAsset _font;
-        private Sprite _drumShape;
-        private Sprite _cymbalShape;
         private RectTransform _stage;
+        private RectTransform _piecesRoot;
         private RectTransform _lanes;
         private TextMeshProUGUI _lanesLabel;
         private Button _confirmButton;
@@ -69,7 +93,7 @@ namespace YARG.Menu.HighwayConfiguration
         private Action<DrumKitLayout> _onConfirm;
         private DrumKitLayout _kit;
 
-        public static DrumKitBuilder Create(Transform parent, TMP_FontAsset font, Sprite drumShape, Sprite cymbalShape)
+        public static DrumKitBuilder Create(Transform parent, TMP_FontAsset font)
         {
             var panel = CreateImage("Drum Kit Builder", parent, PanelColor);
             SetAnchors(panel.rectTransform, Vector2.zero, Vector2.one);
@@ -80,8 +104,6 @@ namespace YARG.Menu.HighwayConfiguration
 
             var builder = panel.gameObject.AddComponent<DrumKitBuilder>();
             builder._font = font;
-            builder._drumShape = drumShape;
-            builder._cymbalShape = cymbalShape;
             builder.Build();
             panel.gameObject.SetActive(false);
             return builder;
@@ -106,13 +128,13 @@ namespace YARG.Menu.HighwayConfiguration
             {
                 Pieces = new()
                 {
-                    new(DrumKitPieceType.HiHat, 0.08f),
-                    new(DrumKitPieceType.Snare, 0.25f),
-                    new(DrumKitPieceType.Crash, 0.3f),
-                    new(DrumKitPieceType.RackTom, 0.43f),
-                    new(DrumKitPieceType.RackTom, 0.58f),
-                    new(DrumKitPieceType.FloorTom, 0.76f),
-                    new(DrumKitPieceType.Ride, 0.9f),
+                    new(DrumKitPieceType.HiHat, 0.25f),
+                    new(DrumKitPieceType.Snare, 0.37f),
+                    new(DrumKitPieceType.Crash, 0.325f),
+                    new(DrumKitPieceType.RackTom, 0.44f),
+                    new(DrumKitPieceType.RackTom, 0.56f),
+                    new(DrumKitPieceType.FloorTom, 0.65f),
+                    new(DrumKitPieceType.Ride, 0.73f),
                 }
             };
         }
@@ -137,35 +159,42 @@ namespace YARG.Menu.HighwayConfiguration
         private void Build()
         {
             var title = CreateText("Title", transform, Localize.Key(LOCALIZATION_KEY, "Title"), 40f);
-            SetAnchors(title.rectTransform, new(0.03f, 0.91f), new(0.97f, 0.99f));
+            SetAnchors(title.rectTransform, new(0.02f, 0.9f), new(0.98f, 0.985f));
+
+            var stage = CreateImage("Stage", transform, Color.white);
+            stage.sprite = LoadArt("Stage");
+            stage.gameObject.AddComponent<RectMask2D>();
+            _stage = stage.rectTransform;
+            SetAnchors(_stage, new(0.02f, 0.26f), new(0.77f, 0.89f));
+
+            _piecesRoot = CreateObject("Pieces", _stage);
+            SetAnchors(_piecesRoot, Vector2.zero, Vector2.one);
 
             var hint = CreateText("Hint", transform, Localize.Key(LOCALIZATION_KEY, "Hint"), 24f);
-            SetAnchors(hint.rectTransform, new(0.03f, 0.84f), new(0.97f, 0.91f));
-
-            var stage = CreateImage("Stage", transform, StageColor);
-            _stage = stage.rectTransform;
-            SetAnchors(_stage, new(0.03f, 0.37f), new(0.97f, 0.83f));
+            SetAnchors(hint.rectTransform, new(0.785f, 0.7f), new(0.98f, 0.89f));
 
             for (int i = 0; i < PieceTypes.Length; i++)
             {
                 var type = PieceTypes[i];
-                float width = 0.94f / PieceTypes.Length;
+                const float HEIGHT = 0.42f;
+                float top = 0.68f - i * HEIGHT / PieceTypes.Length;
                 var button = CreateButton($"Add {type}", transform, "+ " + GetPieceName(type), ButtonColor, () => AddPiece(type));
-                SetAnchors((RectTransform) button.transform, new(0.03f + i * width, 0.28f), new(0.03f + (i + 1) * width - 0.01f, 0.35f));
+                SetAnchors((RectTransform) button.transform, new(0.785f, top - HEIGHT / PieceTypes.Length + 0.01f), new(0.98f, top));
                 _addButtons.Add(type, button);
             }
 
+            // The lanes are as wide as the stage, so that they sit below their pieces
             _lanesLabel = CreateText("Lanes Label", transform, string.Empty, 24f);
-            SetAnchors(_lanesLabel.rectTransform, new(0.03f, 0.22f), new(0.97f, 0.27f));
+            SetAnchors(_lanesLabel.rectTransform, new(0.02f, 0.205f), new(0.77f, 0.25f));
 
             _lanes = CreateObject("Lanes", transform);
-            SetAnchors(_lanes, new(0.03f, 0.11f), new(0.97f, 0.215f));
+            SetAnchors(_lanes, new(0.02f, 0.11f), new(0.77f, 0.2f));
 
             var cancel = CreateButton("Cancel", transform, Localize.Key(LOCALIZATION_KEY, "Cancel"), ButtonColor, Close);
-            SetAnchors((RectTransform) cancel.transform, new(0.55f, 0.02f), new(0.75f, 0.09f));
+            SetAnchors((RectTransform) cancel.transform, new(0.55f, 0.02f), new(0.77f, 0.09f));
 
             _confirmButton = CreateButton("Confirm", transform, Localize.Key(LOCALIZATION_KEY, "Confirm"), ConfirmColor, Confirm);
-            SetAnchors((RectTransform) _confirmButton.transform, new(0.77f, 0.02f), new(0.97f, 0.09f));
+            SetAnchors((RectTransform) _confirmButton.transform, new(0.785f, 0.02f), new(0.98f, 0.09f));
         }
 
         private void Confirm()
@@ -190,7 +219,7 @@ namespace YARG.Menu.HighwayConfiguration
                 return 0.5f;
             }
 
-            return Enumerable.Range(2, 47).Select(i => i / 50f).OrderByDescending(DistanceToNearest).First();
+            return Enumerable.Range(5, 41).Select(i => i / 50f).OrderByDescending(DistanceToNearest).First();
 
             float DistanceToNearest(float x) =>
                 _kit.Pieces.Select(i => Mathf.Abs(i.X - x)).DefaultIfEmpty(1f).Min();
@@ -216,19 +245,19 @@ namespace YARG.Menu.HighwayConfiguration
 
         private void Render()
         {
-            foreach (var image in _pieceImages.Values)
-            {
-                Destroy(image.gameObject);
-            }
-            _pieceImages.Clear();
+            _piecesRoot.DestroyChildren();
+            _pieceTints.Clear();
 
-            foreach (var piece in _kit.Pieces)
+            // The kick is always there, but takes no part in the layout
+            var kick = CreatePieceImage(DrumKitPieceType.Kick, new Vector2(0.5f, KICK_Y), out var kickTint);
+            kick.raycastTarget = false;
+            kickTint.color = _colors.GetFretColor((int) FourLaneDrumsFret.Kick).ToUnityColor();
+
+            foreach (var piece in _kit.Pieces.Where(i => i.Type != DrumKitPieceType.Kick))
             {
-                if (piece.Type != DrumKitPieceType.Kick)
-                {
-                    _pieceImages.Add(piece, CreatePiece(piece));
-                }
+                CreatePiece(piece);
             }
+            SortPieces();
 
             foreach (var (type, button) in _addButtons)
             {
@@ -277,31 +306,85 @@ namespace YARG.Menu.HighwayConfiguration
             {
                 var item = lane.Pads.Select(GetProDrumsItem).Where(i => ordering.Contains(i)).DefaultIfEmpty(ordering[0]).First();
                 var spec = DrumsHighwaySpecs.PRO_DRUMS_SPECS[item];
-                _pieceImages[lane.Piece].color = _colors.GetFretColor(spec.ColorIndex).ToUnityColor();
+                _pieceTints[lane.Piece].color = _colors.GetFretColor(spec.ColorIndex).ToUnityColor();
             }
         }
 
-        private Image CreatePiece(DrumKitPiece piece)
+        private void CreatePiece(DrumKitPiece piece)
         {
-            bool isCymbal = piece.Type is DrumKitPieceType.HiHat or DrumKitPieceType.Crash or DrumKitPieceType.Ride;
+            var look = PieceLooks[piece.Type];
+            var image = CreatePieceImage(piece.Type, new Vector2(piece.X, piece.Y ?? look.Y), out var tint);
+            _pieceTints.Add(piece, tint);
 
-            var image = CreateImage(piece.Type.ToString(), _stage, Color.white);
-            image.sprite = isCymbal ? _cymbalShape : _drumShape;
-            image.preserveAspect = true;
-            image.rectTransform.sizeDelta = new Vector2(PIECE_SIZE, PIECE_SIZE);
-            image.gameObject.AddComponent<DrumKitPieceHandle>().Initialize(piece, PieceHeights[piece.Type], RenderLanes);
+            // Only the piece itself can be grabbed, not the empty space or shadow around it
+            image.alphaHitTestMinimumThreshold = 0.9f;
+            image.gameObject.AddComponent<DrumKitPieceHandle>().Initialize(piece, () =>
+            {
+                SortPieces();
+                RenderLanes();
+            });
 
-            var label = CreateText("Name", image.transform, GetPieceName(piece.Type), 22f);
-            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            label.rectTransform.sizeDelta = new Vector2(PIECE_SIZE * 1.4f, 30f);
-            label.rectTransform.anchoredPosition = new Vector2(0f, -17f);
+            var center = image.rectTransform.pivot;
+            var background = CreateImage("Name", image.transform, LabelColor);
+            background.raycastTarget = false;
+            background.rectTransform.anchorMin = background.rectTransform.anchorMax = center;
+            background.rectTransform.anchoredPosition = new Vector2(0f, -look.Radius * 0.4f);
+            var label = CreateText("Label", background.transform, GetPieceName(piece.Type), 22f);
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            SetAnchors(label.rectTransform, Vector2.zero, Vector2.one);
+            background.rectTransform.sizeDelta = new Vector2(look.Radius * 1.25f, 28f);
 
             var remove = CreateButton("Remove", image.transform, "X", ButtonColor, () => RemovePiece(piece));
             var removeTransform = (RectTransform) remove.transform;
-            removeTransform.anchorMin = removeTransform.anchorMax = Vector2.one;
+            removeTransform.anchorMin = removeTransform.anchorMax = center;
+            removeTransform.anchoredPosition = new Vector2(look.Radius * 0.85f, look.Radius * 0.65f);
             removeTransform.sizeDelta = new Vector2(32f, 32f);
+        }
 
+        private Image CreatePieceImage(DrumKitPieceType type, Vector2 position, out Image tint)
+        {
+            var sprite = LoadArt(type.ToString());
+            var image = CreateImage(type.ToString(), _piecesRoot, Color.white);
+            image.sprite = sprite;
+
+            // The pivot is the middle of the playing surface
+            var rectTransform = image.rectTransform;
+            rectTransform.pivot = sprite.pivot / sprite.rect.size;
+            rectTransform.sizeDelta = sprite.rect.size * ART_SCALE;
+            rectTransform.localScale = Vector3.one * GetStageScale();
+            rectTransform.anchorMin = rectTransform.anchorMax = position;
+            rectTransform.anchoredPosition = Vector2.zero;
+
+            tint = CreateImage("Tint", rectTransform, Color.white);
+            tint.sprite = LoadArt(type + "Tint");
+            tint.raycastTarget = false;
+            SetAnchors(tint.rectTransform, Vector2.zero, Vector2.one);
             return image;
+        }
+
+        private float GetStageScale()
+        {
+            Canvas.ForceUpdateCanvases();
+            return _stage.rect.height / ART_STAGE_HEIGHT;
+        }
+
+        /// <summary>
+        /// Draws the pieces from back to front, by where they meet the floor.
+        /// </summary>
+        private void SortPieces()
+        {
+            var pieces = _piecesRoot.Cast<RectTransform>()
+                .OrderByDescending(i => i.anchorMin.y * ART_STAGE_HEIGHT - PieceLooks[Enum.Parse<DrumKitPieceType>(i.name)].Ground)
+                .ToList();
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                pieces[i].SetSiblingIndex(i);
+            }
+        }
+
+        private static Sprite LoadArt(string name)
+        {
+            return Resources.Load<Sprite>(ART_PATH + name);
         }
 
         private static DrumsHighwayItem GetProDrumsItem(EliteDrumPad pad)
@@ -380,51 +463,47 @@ namespace YARG.Menu.HighwayConfiguration
     }
 
     /// <summary>
-    /// Moves a kit piece left and right as it is dragged.
+    /// Moves a kit piece around the stage as it is dragged.
     /// </summary>
     public class DrumKitPieceHandle : MonoBehaviour, IBeginDragHandler, IDragHandler
     {
-        private const float EDGE = 0.04f;
+        private static readonly Vector2 Min = new(0.04f, 0.25f);
+        private static readonly Vector2 Max = new(0.96f, 0.9f);
 
         private RectTransform _transform;
         private DrumKitPiece _piece;
-        private float _height;
-        private float _grabOffset;
+        private Vector2 _grabOffset;
         private Action _onMoved;
 
-        public void Initialize(DrumKitPiece piece, float height, Action onMoved)
+        public void Initialize(DrumKitPiece piece, Action onMoved)
         {
             _transform = (RectTransform) transform;
             _piece = piece;
-            _height = height;
             _onMoved = onMoved;
-            Place();
         }
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            _grabOffset = GetPointerX(eventData) - _piece.X;
+            _grabOffset = GetPointerPosition(eventData) - _transform.anchorMin;
         }
 
         public void OnDrag(PointerEventData eventData)
         {
-            _piece.X = Mathf.Clamp(GetPointerX(eventData) - _grabOffset, EDGE, 1f - EDGE);
-            Place();
+            var position = GetPointerPosition(eventData) - _grabOffset;
+            position = Vector2.Max(Min, Vector2.Min(Max, position));
+
+            _piece.X = position.x;
+            _piece.Y = position.y;
+            _transform.anchorMin = _transform.anchorMax = position;
             _onMoved();
         }
 
-        private float GetPointerX(PointerEventData eventData)
+        private Vector2 GetPointerPosition(PointerEventData eventData)
         {
             var stage = (RectTransform) _transform.parent;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(stage, eventData.position,
                 eventData.pressEventCamera, out var point);
-            return (point.x - stage.rect.xMin) / stage.rect.width;
-        }
-
-        private void Place()
-        {
-            _transform.anchorMin = _transform.anchorMax = new Vector2(_piece.X, _height);
-            _transform.anchoredPosition = Vector2.zero;
+            return (point - stage.rect.min) / stage.rect.size;
         }
     }
 }
