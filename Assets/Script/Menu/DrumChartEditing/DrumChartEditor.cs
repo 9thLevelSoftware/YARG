@@ -88,7 +88,7 @@ namespace YARG.Menu.DrumChartEditing
         private static readonly Color BeatColor = new(1f, 1f, 1f, 0.25f);
         private static readonly Color SnapColor = new(1f, 1f, 1f, 0.08f);
         private static readonly Color PlayheadColor = new(1f, 0.3f, 0.3f, 1f);
-        private static readonly Color BoxColor = new(1f, 1f, 1f, 0.2f);
+        private static readonly Color BoxColor = new(0.5f, 0.6f, 0.9f, 0.35f);
 
         // Left to right as on a usual right-handed kit, apart from the kick
         private static readonly (FourLaneDrumPad Pad, DrumsHighwayItem Item)[] Lanes =
@@ -117,6 +117,8 @@ namespace YARG.Menu.DrumChartEditing
         private readonly List<string> _undo = new();
 
         private TMP_FontAsset _font;
+        private GameObject _laneView;
+        private DrumSheetView _sheet;
         private RectTransform _grid;
         private RectTransform _lineRoot;
         private RectTransform _noteRoot;
@@ -128,6 +130,7 @@ namespace YARG.Menu.DrumChartEditing
         private TextMeshProUGUI _speedLabel;
         private TextMeshProUGUI _difficultyLabel;
         private TextMeshProUGUI _snapLabel;
+        private TextMeshProUGUI _viewLabel;
         private Button _undoButton;
         private Button _softSnareButton;
 
@@ -145,6 +148,7 @@ namespace YARG.Menu.DrumChartEditing
         private int _session;
         private bool _isDirty;
         private bool _isPlaying;
+        private bool _isSheet;
         private double _tick;
         // Where and when the audio was last told to play from
         private double _playStart;
@@ -333,10 +337,14 @@ namespace YARG.Menu.DrumChartEditing
         public void OnScroll(PointerEventData eventData)
         {
             // Handling this here also keeps the library behind the editor from scrolling
-            if (_chart is not null && eventData.scrollDelta.y != 0f)
+            if (_chart is null || eventData.scrollDelta.y == 0f)
             {
-                MoveTo(_tick + Math.Sign(eventData.scrollDelta.y) * (double) _chart.Resolution);
+                return;
             }
+
+            // Time runs up in the lanes, but down the page in sheet music
+            int direction = Math.Sign(eventData.scrollDelta.y);
+            MoveTo(_isSheet ? _sheet.GetLineStart(_tick, -direction) : _tick + direction * (double) _chart.Resolution);
         }
 
         #region Playback
@@ -444,14 +452,29 @@ namespace YARG.Menu.DrumChartEditing
             }
 
             var pad = Lanes[GetLane(point.x)].Pad;
-            var note = FindNoteAt(point.y, pad);
+            ChangeNote(pad, FindNoteAt(point.y, pad), GetTick(point.y));
+        }
+
+        private void OnSheetClicked(Vector2 point)
+        {
+            if (_chart is not null && _sheet.TryGetPosition(point, out var note, out double tick, out var pad))
+            {
+                ChangeNote(pad, note, tick);
+            }
+        }
+
+        /// <summary>
+        /// Uses the brush on a note, or adds one on the grid if there is none.
+        /// </summary>
+        private void ChangeNote(FourLaneDrumPad pad, DrumNote note, double position)
+        {
             if (_brush == Brush.Erase && note is null || !CanPaint(pad))
             {
                 return;
             }
 
             BeginChange();
-            uint tick = note?.Tick ?? GetSnappedTick(GetTick(point.y));
+            uint tick = note?.Tick ?? GetSnappedTick(position);
             if (note is null)
             {
                 _edits.AddNote(_difficulty, tick, pad);
@@ -461,8 +484,9 @@ namespace YARG.Menu.DrumChartEditing
             ApplyEdits();
         }
 
-        private void OnGridDragging(Vector2 start, Vector2 end)
+        private void ShowBox(RectTransform parent, Vector2 start, Vector2 end)
         {
+            _box.SetParent(parent, false);
             _box.gameObject.SetActive(_chart is not null);
             _box.anchoredPosition = Vector2.Min(start, end);
             _box.sizeDelta = Vector2.Max(start, end) - Vector2.Min(start, end);
@@ -494,6 +518,23 @@ namespace YARG.Menu.DrumChartEditing
                 }
             }
 
+            ChangeNotes(notes);
+        }
+
+        private void OnSheetDragged(Vector2 start, Vector2 end)
+        {
+            _box.gameObject.SetActive(false);
+            if (_chart is not null)
+            {
+                ChangeNotes(_sheet.GetNotesIn(start, end)
+                    .Select(i => (i.Tick, (FourLaneDrumPad) i.Pad))
+                    .Where(i => CanPaint(i.Item2))
+                    .ToList());
+            }
+        }
+
+        private void ChangeNotes(List<(uint Tick, FourLaneDrumPad Pad)> notes)
+        {
             if (notes.Count == 0)
             {
                 return;
@@ -607,6 +648,7 @@ namespace YARG.Menu.DrumChartEditing
         {
             _track = new InstrumentTrack<DrumNote>(_originalTrack);
             _edits.ApplyTo(_track, _chart.SyncTrack);
+            _sheet.SetChart(Notes, _chart.SyncTrack, TimeToTick(_length));
 
             _difficultyLabel.text = Localize.KeyFormat((LOCALIZATION_KEY, "Difficulty"), _difficulty.ToLocalizedName());
             SetInteractable(_undoButton, _undo.Count > 0);
@@ -649,8 +691,22 @@ namespace YARG.Menu.DrumChartEditing
             _snapLabel.text = Localize.KeyFormat((LOCALIZATION_KEY, "Snap"), Snaps[_snapIndex]);
         }
 
+        private void ToggleView()
+        {
+            _isSheet = !_isSheet;
+            _sheet.gameObject.SetActive(_isSheet);
+            _laneView.SetActive(!_isSheet);
+            _viewLabel.text = Localize.Key(LOCALIZATION_KEY, _isSheet ? "ShowLanes" : "ShowSheet");
+        }
+
         private void Zoom(float factor)
         {
+            if (_isSheet)
+            {
+                _sheet.Zoom(factor);
+                return;
+            }
+
             _beatHeight = Mathf.Clamp(_beatHeight * factor, MIN_BEAT_HEIGHT, MAX_BEAT_HEIGHT);
         }
         #endregion
@@ -724,9 +780,16 @@ namespace YARG.Menu.DrumChartEditing
         #region Rendering
         private void Render()
         {
-            double firstTick = GetTick(-NoteHeight);
-            double lastTick = GetTick(_grid.rect.height + NoteHeight);
-            HideViews(RenderLines(firstTick, lastTick), RenderNotes(firstTick, lastTick));
+            if (_isSheet)
+            {
+                _sheet.Render(_tick);
+            }
+            else
+            {
+                double firstTick = GetTick(-NoteHeight);
+                double lastTick = GetTick(_grid.rect.height + NoteHeight);
+                HideViews(RenderLines(firstTick, lastTick), RenderNotes(firstTick, lastTick));
+            }
 
             double time = _chart.SyncTrack.TickToTime((uint) _tick);
             float progress = _length > 0 ? Mathf.Clamp01((float) (time / _length)) : 0f;
@@ -908,14 +971,18 @@ namespace YARG.Menu.DrumChartEditing
             _position = CreateText("Position", transform, string.Empty, 24f);
             SetAnchors(_position.rectTransform, new(0.02f, 0.885f), new(0.66f, 0.925f));
 
-            var grid = CreateImage("Grid", transform, GridColor);
+            var laneView = CreateObject("Lane View", transform);
+            SetAnchors(laneView, Vector2.zero, Vector2.one);
+            _laneView = laneView.gameObject;
+
+            var grid = CreateImage("Grid", laneView, GridColor);
             grid.gameObject.AddComponent<RectMask2D>();
             _grid = grid.rectTransform;
             SetAnchors(_grid, new(0.02f, 0.07f), new(0.63f, 0.88f));
 
             var surface = grid.gameObject.AddComponent<DrumChartEditorSurface>();
             surface.Clicked = OnGridClicked;
-            surface.Dragging = OnGridDragging;
+            surface.Dragging = (start, end) => ShowBox(_grid, start, end);
             surface.Dragged = OnGridDragged;
 
             _lineRoot = CreateObject("Lines", _grid);
@@ -933,7 +1000,7 @@ namespace YARG.Menu.DrumChartEditing
 
                 const float LEFT = 0.02f;
                 const float WIDTH = 0.61f / 8;
-                var label = CreateText("Lane", transform, Localize.Key(LOCALIZATION_KEY, "Lane", Lanes[i].Pad), 24f);
+                var label = CreateText("Lane", laneView, Localize.Key(LOCALIZATION_KEY, "Lane", Lanes[i].Pad), 24f);
                 label.color = ColorProfile.Default.FourLaneDrums
                     .GetFretColor(DrumsHighwaySpecs.PRO_DRUMS_SPECS[Lanes[i].Item].ColorIndex).ToUnityColor();
                 SetAnchors(label.rectTransform, new(LEFT + i * WIDTH, 0.02f), new(LEFT + (i + 1) * WIDTH, 0.065f));
@@ -952,6 +1019,13 @@ namespace YARG.Menu.DrumChartEditing
             _box = box.rectTransform;
             _box.anchorMin = _box.anchorMax = _box.pivot = Vector2.zero;
             _box.gameObject.SetActive(false);
+
+            _sheet = DrumSheetView.Create(transform, _font);
+            SetAnchors((RectTransform) _sheet.transform, new(0.02f, 0.02f), new(0.63f, 0.88f));
+            _sheet.Surface.Clicked = OnSheetClicked;
+            _sheet.Surface.Dragging = (start, end) => ShowBox((RectTransform) _sheet.transform, start, end);
+            _sheet.Surface.Dragged = OnSheetDragged;
+            _sheet.gameObject.SetActive(false);
 
             BuildTimeline();
             BuildButtons();
@@ -1015,7 +1089,7 @@ namespace YARG.Menu.DrumChartEditing
             AddButton("Reset", Localize.Key(LOCALIZATION_KEY, "Reset"), false, ResetEdits);
             top -= ROW;
             _softSnareButton = AddButton("Soft Snares", string.Empty, true, MarkSoftSnares);
-            SetAnchors((RectTransform) _softSnareButton.transform, new(LEFT, top - ROW + 0.01f), new(RIGHT, top));
+            _viewLabel = GetLabel(AddButton("View", Localize.Key(LOCALIZATION_KEY, "ShowSheet"), false, ToggleView));
             top -= ROW;
 
             var hint = CreateText("Hint", transform, Localize.Key(LOCALIZATION_KEY, "Hint"), 22f);
