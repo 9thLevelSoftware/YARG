@@ -67,6 +67,8 @@ namespace YARG.Menu.HighwayConfiguration
         private DrumsHighwayConfigurationMenu _configMenu;
         private HighwayOrderingItemSpec _spec;
         public DrumsHighwayItem Item { get; set; }
+        public Sprite DrumShape => _drumShape;
+        public Sprite CymbalShape => _cymbalShape;
         private int _index => _configMenu.GetItemIndex(Item);
 
         public void Initialize(
@@ -103,7 +105,7 @@ namespace YARG.Menu.HighwayConfiguration
                 _splitOrMerge.gameObject.SetActive(true);
                 _splitOrMergeButtonText.text = "Split";
             }
-            else if (_spec.MergesInto is not null)
+            else if (_spec.MergesInto is { } mergeTarget && _configMenu.HighwayOrdering.Contains(mergeTarget))
             {
                 _splitOrMerge.gameObject.SetActive(true);
                 _splitOrMergeButtonText.text = "Merge";

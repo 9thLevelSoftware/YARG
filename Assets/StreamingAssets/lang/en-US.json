@@ -1526,6 +1526,32 @@
             },
             "Playlists": "Playlists"
         },
+        "DrumKitBuilder": {
+            "Open": "Build My Drum Set",
+            "Title": "Build Your Drum Set",
+            "Hint": "Drag each piece to where it sits on your kit. Notes for a piece you don't have move to the closest one.",
+            "Lanes": "Your lanes",
+            "LanesSharedCrash": "Your lanes (most charts have only one crash, so both of yours share a lane)",
+            "Confirm": "Use This Kit",
+            "Cancel": "Cancel",
+            "Piece": {
+                "Snare": "Snare",
+                "HiHat": "Hi-Hat",
+                "RackTom": "Rack Tom",
+                "FloorTom": "Floor Tom",
+                "Crash": "Crash",
+                "Ride": "Ride"
+            },
+            "Lane": {
+                "Red": "Snare",
+                "YellowCymbal": "Hi-Hat",
+                "YellowDrum": "Tom 1",
+                "BlueDrum": "Tom 2",
+                "GreenDrum": "Floor Tom",
+                "BlueCymbal": "Ride",
+                "GreenCymbal": "Crash"
+            }
+        },
         "HighwayOrdering": {
             "Red": "Red",
             "RedCymbal": "Red Cymbal",
