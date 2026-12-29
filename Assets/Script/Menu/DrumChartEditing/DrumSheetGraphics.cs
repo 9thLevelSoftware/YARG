@@ -5,15 +5,20 @@ using UnityEngine.UI;
 namespace YARG.Menu.DrumChartEditing
 {
     /// <summary>
-    /// Draws many filled rectangles at once. Positions are measured from the bottom left.
+    /// Draws many filled rectangles at once. Positions are measured from the bottom left. Edges are moved to the nearest
+    /// pixel, and every rectangle is at least a pixel thick, since thinner ones can fall between pixels and disappear.
     /// </summary>
     public class DrumSheetBars : MaskableGraphic
     {
         private readonly List<Rect> _bars = new();
 
-        public void Clear()
+        private float _lineThickness;
+
+        /// <param name="lineThickness">How thick the thinnest lines are.</param>
+        public void Clear(float lineThickness)
         {
             _bars.Clear();
+            _lineThickness = lineThickness;
             SetVerticesDirty();
         }
 
@@ -25,16 +30,46 @@ namespace YARG.Menu.DrumChartEditing
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
+            if (canvas == null)
+            {
+                return;
+            }
+
             var origin = rectTransform.rect.min;
+            var root = canvas.rootCanvas;
+            var rootTransform = (RectTransform) root.transform;
+            float scale = root.scaleFactor;
+
+            // From the bottom left corner of the screen to the bottom left corner of this
+            Vector2 corner = rootTransform.InverseTransformPoint(rectTransform.TransformPoint(origin));
+            corner -= rootTransform.rect.min;
+
             foreach (var bar in _bars)
             {
+                var (left, right) = Snap(bar.xMin, bar.xMax, corner.x);
+                var (bottom, top) = Snap(bar.yMin, bar.yMax, corner.y);
                 int index = mesh.currentVertCount;
-                mesh.AddVert(origin + new Vector2(bar.xMin, bar.yMin), color, Vector4.zero);
-                mesh.AddVert(origin + new Vector2(bar.xMin, bar.yMax), color, Vector4.zero);
-                mesh.AddVert(origin + new Vector2(bar.xMax, bar.yMax), color, Vector4.zero);
-                mesh.AddVert(origin + new Vector2(bar.xMax, bar.yMin), color, Vector4.zero);
+                mesh.AddVert(origin + new Vector2(left, bottom), color, Vector4.zero);
+                mesh.AddVert(origin + new Vector2(left, top), color, Vector4.zero);
+                mesh.AddVert(origin + new Vector2(right, top), color, Vector4.zero);
+                mesh.AddVert(origin + new Vector2(right, bottom), color, Vector4.zero);
                 mesh.AddTriangle(index, index + 1, index + 2);
                 mesh.AddTriangle(index, index + 2, index + 3);
+            }
+
+            float GetPixels(float thickness) => Mathf.Max(1f, Mathf.Round(thickness * scale));
+
+            (float Start, float End) Snap(float start, float end, float offset)
+            {
+                float first = Mathf.Round((start + offset) * scale);
+                float last = first + GetPixels(end - start);
+                if (end - start > _lineThickness * 8f)
+                {
+                    // Long ones end at the far side of a line, like beams at the last stem
+                    last = Mathf.Round((end + offset - _lineThickness) * scale) + GetPixels(_lineThickness);
+                }
+
+                return (first / scale - offset, last / scale - offset);
             }
         }
     }
@@ -47,7 +82,7 @@ namespace YARG.Menu.DrumChartEditing
         private readonly List<(char Character, Vector2 Position, Color Color)> _glyphs = new();
 
         private Font _font;
-        private int _size;
+        private float _size;
 
         public override Texture mainTexture => _font != null ? _font.material.mainTexture : base.mainTexture;
 
@@ -57,7 +92,7 @@ namespace YARG.Menu.DrumChartEditing
             SetMaterialDirty();
         }
 
-        public void Clear(int size)
+        public void Clear(float size)
         {
             _glyphs.Clear();
             _size = size;
@@ -102,7 +137,7 @@ namespace YARG.Menu.DrumChartEditing
             // Characters are drawn as large as they appear on screen, to keep them sharp
             float scale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
             int fontSize = Mathf.Max(1, Mathf.RoundToInt(_size * scale));
-            float toLocal = (float) _size / fontSize;
+            float toLocal = _size / fontSize;
 
             // All at once, since requesting more later can move the ones already there
             var characters = new HashSet<char>();

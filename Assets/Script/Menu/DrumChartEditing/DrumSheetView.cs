@@ -21,6 +21,7 @@ namespace YARG.Menu.DrumChartEditing
         // In staff spaces
         private const float MARGIN = 1.5f;
         private const float HALF_HEAD = 0.59f;
+        private const float LINE_THICKNESS = 0.12f;
         private const float CLICK_WIDTH = 0.9f;
         private const float CLICK_HEIGHT = 0.4f;
 
@@ -42,10 +43,12 @@ namespace YARG.Menu.DrumChartEditing
         private DrumNotationLayout _layout;
         private Vector2 _size;
         private int _firstSystem;
-        // The size of a staff space on the page
+        private float _zoom = DEFAULT_SPACE;
+        private float _scale;
+        // The size of a staff space on the page. A whole number of pixels, so that staff lines are evenly spaced.
         private float _space = DEFAULT_SPACE;
 
-        private float SystemHeight => DrumNotationSystem.HEIGHT * _space;
+        private float SystemHeight => _layout.Height * _space;
         private int SystemsPerPage => Mathf.Max(1, (int) (_transform.rect.height / SystemHeight));
 
         public DrumChartEditorSurface Surface { get; private set; }
@@ -91,7 +94,7 @@ namespace YARG.Menu.DrumChartEditing
 
         public void Zoom(float factor)
         {
-            _space = Mathf.Clamp(_space * factor, MIN_SPACE, MAX_SPACE);
+            _zoom = Mathf.Clamp(_zoom * factor, MIN_SPACE, MAX_SPACE);
             _layout = null;
         }
 
@@ -101,10 +104,13 @@ namespace YARG.Menu.DrumChartEditing
         public void Render(double tick)
         {
             var size = _transform.rect.size;
-            bool isChanged = _layout is null || size != _size;
+            float scale = _bars.canvas.rootCanvas.scaleFactor;
+            bool isChanged = _layout is null || size != _size || scale != _scale;
             if (isChanged)
             {
                 _size = size;
+                _scale = scale;
+                _space = Mathf.Max(1f, Mathf.Round(_zoom * scale)) / scale;
                 _layout = DrumNotationLayout.Create(_measures, _resolution, Mathf.Max(1f, size.x / _space - MARGIN * 2));
             }
 
@@ -222,9 +228,9 @@ namespace YARG.Menu.DrumChartEditing
 
         private void RenderPage()
         {
-            _bars.Clear();
+            _bars.Clear(LINE_THICKNESS * _space);
             // Music fonts are made so that their size is four staff spaces
-            _glyphs.Clear(Mathf.RoundToInt(_space * 4f));
+            _glyphs.Clear(_space * 4f);
 
             // One more than fits, to show that the music goes on
             int count = Math.Min(SystemsPerPage + 1, _layout.Systems.Count - _firstSystem);
@@ -268,7 +274,7 @@ namespace YARG.Menu.DrumChartEditing
         /// <summary>The height of the bottom staff line on the page.</summary>
         private float GetStaffY(int system)
         {
-            return _transform.rect.height - (system - _firstSystem) * SystemHeight - DrumNotationSystem.TOP * _space;
+            return _transform.rect.height - (system - _firstSystem) * SystemHeight - _layout.Top * _space;
         }
 
         private TextMeshProUGUI CreateNumber()
