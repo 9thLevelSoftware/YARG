@@ -74,8 +74,9 @@ namespace YARG.Menu.DrumChartEditing
         private const double END_RANGE = 1;
         private const float END_WAIT = 0.25f;
 
-        // How far the audio may get ahead of the clock
+        // Just after a seek, how far the audio may get ahead of the clock, and for how long that is checked
         private const double AUDIO_LEEWAY = 0.03;
+        private const float SEEK_WAIT = 0.25f;
 
         private const int MAX_UNDO = 100;
 
@@ -153,6 +154,7 @@ namespace YARG.Menu.DrumChartEditing
         // Where and when the audio was last told to play from
         private double _playStart;
         private float _playStartClock;
+        private float _seekEnd;
         private double _lastAudioPosition;
         private float _lastAudioMove;
         private double _length;
@@ -386,8 +388,12 @@ namespace YARG.Menu.DrumChartEditing
 
             // Just after a seek, the audio can report a position from before or well past where it really is
             double start = GetAudioTime(_playStart);
-            double furthest = start + (clock - _playStartClock) * Speeds[_speedIndex] / 100 + AUDIO_LEEWAY;
-            position = Math.Clamp(position, start, furthest);
+            position = Math.Max(position, start);
+            if (clock < _seekEnd)
+            {
+                double furthest = start + (clock - _playStartClock) * Speeds[_speedIndex] / 100 + AUDIO_LEEWAY;
+                position = Math.Min(position, furthest);
+            }
             _tick = Math.Max(_playStart, TimeToTick(position - AudioOffset));
 
             if (position >= _mixer.Length ||
@@ -410,6 +416,7 @@ namespace YARG.Menu.DrumChartEditing
         {
             _mixer.SetPosition(GetAudioTime(_tick));
             StartClock();
+            _seekEnd = _playStartClock + SEEK_WAIT;
         }
 
         private void StartClock()
