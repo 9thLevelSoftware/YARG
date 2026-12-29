@@ -53,6 +53,7 @@ namespace YARG.Gameplay
 
         private Section _lesson;
         private int     _lessonFails;
+        private bool    _isLessonLearned;
         private bool    _isWholeRun;
         private float   _speedBeforeLesson;
 
@@ -215,6 +216,7 @@ namespace YARG.Gameplay
 
             _lesson = lesson;
             _lessonFails = 0;
+            _isLessonLearned = false;
             _sectionStartTick = lesson.Tick;
             _sectionStartTime = lesson.Time;
             _sectionEndTick = lesson.TickEnd;
@@ -244,14 +246,18 @@ namespace YARG.Gameplay
                 return;
             }
 
-            // Exact percentages, since adding steps up is slightly off
             float speed = GameManager.SongSpeed;
             if (hit >= total * LESSON_PASS_ACCURACY)
             {
                 _lessonFails = 0;
                 if (speed >= 0.995f)
                 {
-                    ToastManager.ToastSuccess(Localize.Key("Gameplay.Practice.Lessons.Learned"));
+                    if (!_isLessonLearned)
+                    {
+                        _isLessonLearned = true;
+                        ToastManager.ToastSuccess(Localize.Key("Gameplay.Practice.Lessons.Learned"));
+                    }
+
                     return;
                 }
 
@@ -263,8 +269,13 @@ namespace YARG.Gameplay
                 speed = Mathf.Min(speed, Mathf.Max(LESSON_MIN_SPEED, speed - LESSON_SPEED_STEP));
             }
 
-            GameManager.SetSongSpeed(Mathf.Round(speed * 100f) / 100f);
-            _practiceHud.ResetStats();
+            // To a whole percentage, since adding steps up is slightly off
+            speed = Mathf.Round(speed * 100f) / 100f;
+            if (!Mathf.Approximately(speed, GameManager.SongSpeed))
+            {
+                GameManager.SetSongSpeed(speed);
+                _practiceHud.ResetStats();
+            }
         }
 
         public void SetPracticeSection(Section start, Section end)
