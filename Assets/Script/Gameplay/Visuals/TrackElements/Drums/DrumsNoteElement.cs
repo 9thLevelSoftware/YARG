@@ -12,6 +12,8 @@ namespace YARG.Gameplay.Visuals
         
         private Vector3? _scalingFactor = null;
 
+        private readonly Dictionary<NoteGroup, OpenHiHatMarker> _openHiHatMarkers = new();
+
         protected enum NoteType
         {
             Normal        = 0,
@@ -94,9 +96,40 @@ namespace YARG.Gameplay.Visuals
 
         protected abstract void UpdateColor();
 
+        /// <summary>
+        /// Shows whether the hi-hat is open on the current note model. Notes are reused, so this must run for every note.
+        /// </summary>
+        protected void UpdateOpenHiHatMarker()
+        {
+            if (NoteGroup == null)
+            {
+                return;
+            }
+
+            if (!_openHiHatMarkers.TryGetValue(NoteGroup, out var marker))
+            {
+                // Most charts have no open hi-hats, so only create a marker once it's needed
+                if (!NoteRef.IsOpenHiHat)
+                {
+                    return;
+                }
+
+                marker = OpenHiHatMarker.Create(NoteGroup);
+                _openHiHatMarkers.Add(NoteGroup, marker);
+            }
+
+            if (marker != null)
+            {
+                marker.gameObject.SetActive(NoteRef.IsOpenHiHat);
+            }
+        }
+
         public override void OnStarPowerUpdated()
         {
             base.OnStarPowerUpdated();
+
+            // This may have changed the note model
+            UpdateOpenHiHatMarker();
 
             UpdateColor();
         }
