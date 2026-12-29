@@ -9,6 +9,7 @@ using YARG.Core;
 using YARG.Core.Game;
 using YARG.Helpers.Extensions;
 using YARG.Localization;
+using static YARG.Core.Chart.EliteDrumNote;
 using static YARG.Core.Game.ColorProfile;
 
 namespace YARG.Menu.HighwayConfiguration
@@ -26,6 +27,10 @@ namespace YARG.Menu.HighwayConfiguration
 
         private const int MAX_TOMS = 3;
         private const float PIECE_SIZE = 110f;
+        private const float MIN_PIECE_DISTANCE = 0.1f;
+
+        // The menu's button bar covers the bottom of the content area
+        private const float BOTTOM_BAR_HEIGHT = 62f;
 
         private static readonly Color PanelColor = new(0.07f, 0.08f, 0.13f, 1f);
         private static readonly Color StageColor = new(0.12f, 0.14f, 0.21f, 1f);
@@ -45,18 +50,19 @@ namespace YARG.Menu.HighwayConfiguration
             { DrumKitPieceType.Ride, 0.7f },
             { DrumKitPieceType.RackTom, 0.52f },
             { DrumKitPieceType.HiHat, 0.4f },
-            { DrumKitPieceType.Snare, 0.2f },
-            { DrumKitPieceType.FloorTom, 0.2f },
+            { DrumKitPieceType.Snare, 0.24f },
+            { DrumKitPieceType.FloorTom, 0.24f },
         };
 
         private readonly Dictionary<DrumKitPieceType, Button> _addButtons = new();
-        private readonly List<GameObject> _pieceObjects = new();
+        private readonly Dictionary<DrumKitPiece, Image> _pieceImages = new();
 
         private TMP_FontAsset _font;
         private Sprite _drumShape;
         private Sprite _cymbalShape;
         private RectTransform _stage;
         private RectTransform _lanes;
+        private TextMeshProUGUI _lanesLabel;
         private Button _confirmButton;
 
         private IFretColorProvider _colors;
@@ -67,6 +73,7 @@ namespace YARG.Menu.HighwayConfiguration
         {
             var panel = CreateImage("Drum Kit Builder", parent, PanelColor);
             SetAnchors(panel.rectTransform, Vector2.zero, Vector2.one);
+            panel.rectTransform.offsetMin = new Vector2(0f, BOTTOM_BAR_HEIGHT);
 
             // The parent may arrange its children, which must not affect an overlay
             panel.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
@@ -87,7 +94,9 @@ namespace YARG.Menu.HighwayConfiguration
         {
             var button = CreateButton("Open Drum Kit Builder", parent, Localize.Key(LOCALIZATION_KEY, "Open"), ConfirmColor, onClick);
             button.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            SetAnchors((RectTransform) button.transform, new(0.7f, 0.05f), new(0.97f, 0.14f));
+            var buttonTransform = (RectTransform) button.transform;
+            SetAnchors(buttonTransform, new(0.7f, 0.05f), new(0.97f, 0.14f));
+            buttonTransform.anchoredPosition += new Vector2(0f, BOTTOM_BAR_HEIGHT);
             return button;
         }
 
@@ -146,8 +155,8 @@ namespace YARG.Menu.HighwayConfiguration
                 _addButtons.Add(type, button);
             }
 
-            var lanesLabel = CreateText("Lanes Label", transform, Localize.Key(LOCALIZATION_KEY, "Lanes"), 24f);
-            SetAnchors(lanesLabel.rectTransform, new(0.03f, 0.22f), new(0.97f, 0.27f));
+            _lanesLabel = CreateText("Lanes Label", transform, string.Empty, 24f);
+            SetAnchors(_lanesLabel.rectTransform, new(0.03f, 0.22f), new(0.97f, 0.27f));
 
             _lanes = CreateObject("Lanes", transform);
             SetAnchors(_lanes, new(0.03f, 0.11f), new(0.97f, 0.215f));
@@ -167,8 +176,24 @@ namespace YARG.Menu.HighwayConfiguration
 
         private void AddPiece(DrumKitPieceType type)
         {
-            _kit.Pieces.Add(new DrumKitPiece(type, 0.5f));
+            _kit.Pieces.Add(new DrumKitPiece(type, FindFreePosition()));
             Render();
+        }
+
+        /// <summary>
+        /// Finds the middle of the stage, or the most open spot on it if something is already there.
+        /// </summary>
+        private float FindFreePosition()
+        {
+            if (DistanceToNearest(0.5f) >= MIN_PIECE_DISTANCE)
+            {
+                return 0.5f;
+            }
+
+            return Enumerable.Range(2, 47).Select(i => i / 50f).OrderByDescending(DistanceToNearest).First();
+
+            float DistanceToNearest(float x) =>
+                _kit.Pieces.Select(i => Mathf.Abs(i.X - x)).DefaultIfEmpty(1f).Min();
         }
 
         private void RemovePiece(DrumKitPiece piece)
@@ -191,23 +216,23 @@ namespace YARG.Menu.HighwayConfiguration
 
         private void Render()
         {
-            foreach (var pieceObject in _pieceObjects)
+            foreach (var image in _pieceImages.Values)
             {
-                Destroy(pieceObject);
+                Destroy(image.gameObject);
             }
-            _pieceObjects.Clear();
+            _pieceImages.Clear();
 
             foreach (var piece in _kit.Pieces)
             {
                 if (piece.Type != DrumKitPieceType.Kick)
                 {
-                    _pieceObjects.Add(CreatePiece(piece));
+                    _pieceImages.Add(piece, CreatePiece(piece));
                 }
             }
 
             foreach (var (type, button) in _addButtons)
             {
-                button.interactable = CanAdd(type);
+                SetInteractable(button, CanAdd(type));
             }
 
             RenderLanes();
@@ -218,7 +243,16 @@ namespace YARG.Menu.HighwayConfiguration
             _lanes.DestroyChildren();
 
             var ordering = _kit.BuildProDrumsOrdering();
-            _confirmButton.interactable = ordering.Length > 0;
+            SetInteractable(_confirmButton, ordering.Length > 0);
+
+            // Pro Drums charts only have one crash
+            bool sharesCrash = _kit.Pieces.Count(i => i.Type == DrumKitPieceType.Crash) > 1;
+            _lanesLabel.text = Localize.Key(LOCALIZATION_KEY, sharesCrash ? "LanesSharedCrash" : "Lanes");
+
+            if (ordering.Length > 0)
+            {
+                ColorPieces(ordering);
+            }
 
             for (int i = 0; i < ordering.Length; i++)
             {
@@ -234,11 +268,24 @@ namespace YARG.Menu.HighwayConfiguration
             }
         }
 
-        private GameObject CreatePiece(DrumKitPiece piece)
+        /// <summary>
+        /// Gives each piece the color of its lane. This can change as pieces move past each other.
+        /// </summary>
+        private void ColorPieces(DrumsHighwayItem[] ordering)
+        {
+            foreach (var lane in _kit.BuildLanes())
+            {
+                var item = lane.Pads.Select(GetProDrumsItem).Where(i => ordering.Contains(i)).DefaultIfEmpty(ordering[0]).First();
+                var spec = DrumsHighwaySpecs.PRO_DRUMS_SPECS[item];
+                _pieceImages[lane.Piece].color = _colors.GetFretColor(spec.ColorIndex).ToUnityColor();
+            }
+        }
+
+        private Image CreatePiece(DrumKitPiece piece)
         {
             bool isCymbal = piece.Type is DrumKitPieceType.HiHat or DrumKitPieceType.Crash or DrumKitPieceType.Ride;
 
-            var image = CreateImage(piece.Type.ToString(), _stage, GetPieceColor(piece.Type));
+            var image = CreateImage(piece.Type.ToString(), _stage, Color.white);
             image.sprite = isCymbal ? _cymbalShape : _drumShape;
             image.preserveAspect = true;
             image.rectTransform.sizeDelta = new Vector2(PIECE_SIZE, PIECE_SIZE);
@@ -247,28 +294,35 @@ namespace YARG.Menu.HighwayConfiguration
             var label = CreateText("Name", image.transform, GetPieceName(piece.Type), 22f);
             label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             label.rectTransform.sizeDelta = new Vector2(PIECE_SIZE * 1.4f, 30f);
+            label.rectTransform.anchoredPosition = new Vector2(0f, -17f);
 
             var remove = CreateButton("Remove", image.transform, "X", ButtonColor, () => RemovePiece(piece));
             var removeTransform = (RectTransform) remove.transform;
             removeTransform.anchorMin = removeTransform.anchorMax = Vector2.one;
             removeTransform.sizeDelta = new Vector2(32f, 32f);
 
-            return image.gameObject;
+            return image;
         }
 
-        private Color GetPieceColor(DrumKitPieceType type)
+        private static DrumsHighwayItem GetProDrumsItem(EliteDrumPad pad)
         {
-            var fret = type switch
+            return pad switch
             {
-                DrumKitPieceType.Snare    => FourLaneDrumsFret.RedDrum,
-                DrumKitPieceType.HiHat    => FourLaneDrumsFret.YellowCymbal,
-                DrumKitPieceType.Ride     => FourLaneDrumsFret.BlueCymbal,
-                DrumKitPieceType.Crash    => FourLaneDrumsFret.GreenCymbal,
-                DrumKitPieceType.RackTom  => FourLaneDrumsFret.YellowDrum,
-                DrumKitPieceType.FloorTom => FourLaneDrumsFret.GreenDrum,
-                _                         => FourLaneDrumsFret.Kick
+                EliteDrumPad.Snare                              => DrumsHighwayItem.Red,
+                EliteDrumPad.HiHat or EliteDrumPad.HatPedal     => DrumsHighwayItem.YellowCymbal,
+                EliteDrumPad.Ride                               => DrumsHighwayItem.BlueCymbal,
+                EliteDrumPad.LeftCrash or EliteDrumPad.RightCrash => DrumsHighwayItem.GreenCymbal,
+                EliteDrumPad.Tom1                               => DrumsHighwayItem.YellowDrum,
+                EliteDrumPad.Tom2                               => DrumsHighwayItem.BlueDrum,
+                EliteDrumPad.Tom3                               => DrumsHighwayItem.GreenDrum,
+                _                                               => DrumsHighwayItem.Kick
             };
-            return _colors.GetFretColor((int) fret).ToUnityColor();
+        }
+
+        private static void SetInteractable(Button button, bool interactable)
+        {
+            button.interactable = interactable;
+            button.GetComponentInChildren<TextMeshProUGUI>().alpha = interactable ? 1f : 0.3f;
         }
 
         private static string GetPieceName(DrumKitPieceType type)
@@ -312,7 +366,7 @@ namespace YARG.Menu.HighwayConfiguration
             button.onClick.AddListener(() => onClick());
 
             var label = CreateText("Label", image.transform, text, 26f);
-            SetAnchors(label.rectTransform, Vector2.zero, Vector2.one);
+            SetAnchors(label.rectTransform, new(0.06f, 0.1f), new(0.94f, 0.9f));
             return button;
         }
 

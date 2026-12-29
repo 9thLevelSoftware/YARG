@@ -1531,6 +1531,7 @@
             "Title": "Build Your Drum Set",
             "Hint": "Drag each piece to where it sits on your kit. Notes for a piece you don't have move to the closest one.",
             "Lanes": "Your lanes",
+            "LanesSharedCrash": "Your lanes (most charts have only one crash, so both of yours share a lane)",
             "Confirm": "Use This Kit",
             "Cancel": "Cancel",
             "Piece": {

@@ -129,8 +129,8 @@ namespace YARG.Menu.HighwayConfiguration
         {
             if (_kitBuilder == null)
             {
-                // The content area, which holds both the ordering and the kick settings
-                var content = _kickItem.transform.parent;
+                // The kick item sits in a zero-sized anchor inside the content area
+                var content = _kickItem.transform.parent.parent;
                 _kitBuilder = DrumKitBuilder.Create(content, _header.font, _itemPrefab.DrumShape, _itemPrefab.CymbalShape);
                 _kitBuilderButton = _kitBuilder.CreateOpenButton(content, OpenKitBuilder);
             }
