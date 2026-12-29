@@ -104,7 +104,9 @@ namespace YARG.Gameplay.Player
                 };
             }
 
-            int pad = action switch
+            action = SubstituteMissingPad(action);
+
+            return action switch
                 {
                     DrumsAction.Kick =>         (int) FourLaneDrumPad.Kick,
                     DrumsAction.RedDrum =>      (int) FourLaneDrumPad.RedDrum,
@@ -117,15 +119,46 @@ namespace YARG.Gameplay.Player
                     DrumsAction.WildcardPad =>  (int)FourLaneDrumPad.Kick,
                     _ => throw new ArgumentOutOfRangeException(nameof(action))
                 };
+        }
 
-            // A pad that isn't part of the player's drum kit has no lane of its own
-            if (pad != (int) FourLaneDrumPad.Kick && !_highwayOrdering.ContainsKey(pad) &&
-                Player.Profile.CurrentInstrument is Instrument.ProDrums)
+        /// <summary>
+        /// Finds the action whose lane reacts when a pad isn't part of the player's drum kit, and so has no lane.
+        /// </summary>
+        private DrumsAction SubstituteMissingPad(DrumsAction action)
+        {
+            if (Player.Profile.CurrentInstrument is not Instrument.ProDrums)
             {
-                pad = (int) DrumKitLayout.GetProDrumsSubstitute((FourLaneDrumPad) pad, Player.Profile.ProDrumsHighwayOrdering);
+                return action;
             }
 
-            return pad;
+            FourLaneDrumPad? pad = action switch
+            {
+                DrumsAction.RedDrum      => FourLaneDrumPad.RedDrum,
+                DrumsAction.YellowDrum   => FourLaneDrumPad.YellowDrum,
+                DrumsAction.BlueDrum     => FourLaneDrumPad.BlueDrum,
+                DrumsAction.GreenDrum    => FourLaneDrumPad.GreenDrum,
+                DrumsAction.YellowCymbal => FourLaneDrumPad.YellowCymbal,
+                DrumsAction.BlueCymbal   => FourLaneDrumPad.BlueCymbal,
+                DrumsAction.GreenCymbal  => FourLaneDrumPad.GreenCymbal,
+                _                        => null
+            };
+
+            if (pad is null)
+            {
+                return action;
+            }
+
+            return DrumKitLayout.GetProDrumsSubstitute(pad.Value, Player.Profile.ProDrumsHighwayOrdering) switch
+            {
+                FourLaneDrumPad.RedDrum      => DrumsAction.RedDrum,
+                FourLaneDrumPad.YellowDrum   => DrumsAction.YellowDrum,
+                FourLaneDrumPad.BlueDrum     => DrumsAction.BlueDrum,
+                FourLaneDrumPad.GreenDrum    => DrumsAction.GreenDrum,
+                FourLaneDrumPad.YellowCymbal => DrumsAction.YellowCymbal,
+                FourLaneDrumPad.BlueCymbal   => DrumsAction.BlueCymbal,
+                FourLaneDrumPad.GreenCymbal  => DrumsAction.GreenCymbal,
+                _                            => action
+            };
         }
 
         public HighwayOrderingInfo GetHighwayOrderingInfo(int pad)
