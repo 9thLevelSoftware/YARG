@@ -60,6 +60,9 @@ namespace YARG.Menu.HighwayConfiguration
 
         private YargProfile _profile;
 
+        private DrumKitBuilder _kitBuilder;
+        private Button _kitBuilderButton;
+
         protected override void SingletonAwake()
         {
             // Match SettingsMenu behavior: initialized at startup, then hidden.
@@ -119,6 +122,51 @@ namespace YARG.Menu.HighwayConfiguration
             _splitKickWarning.text = Localize.Key("Menu.HighwayOrdering.SplitKicksWarning");
             _splitKickWarning.gameObject.SetActive(SplitKicksExist);
 
+            InitializeKitBuilder();
+        }
+
+        private void InitializeKitBuilder()
+        {
+            if (_kitBuilder == null)
+            {
+                // The content area, which holds both the ordering and the kick settings
+                var content = _kickItem.transform.parent;
+                _kitBuilder = DrumKitBuilder.Create(content, _header.font, _itemPrefab.DrumShape, _itemPrefab.CymbalShape);
+                _kitBuilderButton = _kitBuilder.CreateOpenButton(content, OpenKitBuilder);
+            }
+
+            _kitBuilder.Close();
+            _kitBuilderButton.gameObject.SetActive(Instrument is Instrument.ProDrums);
+        }
+
+        private void OpenKitBuilder()
+        {
+            _kitBuilder.Open(_profile.DrumKit, ColorProvider, ApplyKit);
+        }
+
+        private void ApplyKit(DrumKitLayout kit)
+        {
+            var ordering = kit.BuildProDrumsOrdering().ToList();
+
+            // Dedicated kick lanes are a separate choice, so keep them
+            ordering.InsertRange(ordering.Count / 2, HighwayOrdering.Where(i => i.IsKick()));
+
+            _profile.DrumKit = kit;
+
+            // The kit is already laid out the way the player sees it
+            _profile.LeftyFlip = false;
+            _profileMenuLeftyFlipToggle.SetIsOnWithoutNotify(false);
+
+            Initialize(
+                Specs,
+                ColorProvider,
+                ordering,
+                _header.text,
+                _setOrdering,
+                Instrument,
+                _profile
+            );
+            WriteOrderingToProfile();
         }
 
         private void WriteOrderingToProfile()

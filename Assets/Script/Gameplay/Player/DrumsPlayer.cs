@@ -5,6 +5,7 @@ using UnityEngine;
 using YARG.Core;
 using YARG.Core.Audio;
 using YARG.Core.Chart;
+using YARG.Core.Game;
 using YARG.Core.Engine;
 using YARG.Core.Engine.Drums;
 using YARG.Core.Engine.Drums.Engines;
@@ -103,7 +104,7 @@ namespace YARG.Gameplay.Player
                 };
             }
 
-            return action switch
+            int pad = action switch
                 {
                     DrumsAction.Kick =>         (int) FourLaneDrumPad.Kick,
                     DrumsAction.RedDrum =>      (int) FourLaneDrumPad.RedDrum,
@@ -116,6 +117,15 @@ namespace YARG.Gameplay.Player
                     DrumsAction.WildcardPad =>  (int)FourLaneDrumPad.Kick,
                     _ => throw new ArgumentOutOfRangeException(nameof(action))
                 };
+
+            // A pad that isn't part of the player's drum kit has no lane of its own
+            if (pad != (int) FourLaneDrumPad.Kick && !_highwayOrdering.ContainsKey(pad) &&
+                Player.Profile.CurrentInstrument is Instrument.ProDrums)
+            {
+                pad = (int) DrumKitLayout.GetProDrumsSubstitute((FourLaneDrumPad) pad, Player.Profile.ProDrumsHighwayOrdering);
+            }
+
+            return pad;
         }
 
         public HighwayOrderingInfo GetHighwayOrderingInfo(int pad)
