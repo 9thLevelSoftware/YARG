@@ -166,12 +166,19 @@ namespace YARG.Gameplay.HUD
 
         public void SetSections(Section[] sections)
         {
-            _sections = sections;
-            _sectionNames = new string[sections.Length];
+            var names = new string[sections.Length];
             for (int i = 0; i < sections.Length; i++)
             {
-                _sectionNames[i] = PracticeSectionHelper.ParseSectionName(sections[i].Name);
+                names[i] = PracticeSectionHelper.ParseSectionName(sections[i].Name);
             }
+
+            SetSections(sections, names);
+        }
+
+        public void SetSections(Section[] sections, string[] names)
+        {
+            _sections = sections;
+            _sectionNames = names;
             _currentSectionIndex = 0;
 
             _percentHit = 0f;

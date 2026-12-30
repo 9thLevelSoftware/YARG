@@ -1854,7 +1854,14 @@
                 "PercentageBased": "{0}% - {1}%"
             },
             "GuidePitch": "Guide Pitch",
-            "GuidePitchToggle": "Toggle"
+            "GuidePitchToggle": "Toggle",
+            "Lessons": {
+                "Groove": "Groove {0} ({1}, {2} bars)",
+                "Fill": "Fill {0} ({1}, played {2}x)",
+                "ShowLessons": "Grooves and Fills",
+                "ShowSections": "Sections",
+                "Learned": "Learned at full speed! Pick another one from the pause menu."
+            }
         },
         "UnisonDisplay": {
             "Header": "Unison Bonus"

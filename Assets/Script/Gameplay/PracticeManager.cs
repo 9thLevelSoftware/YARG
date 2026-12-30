@@ -3,10 +3,13 @@ using System.Linq;
 using UnityEngine;
 using YARG.Core;
 using YARG.Core.Chart;
+using YARG.Core.Engine.Drums;
 using YARG.Core.Input;
 using YARG.Gameplay.HUD;
 using YARG.Gameplay.Player;
+using YARG.Localization;
 using YARG.Menu.Navigation;
+using YARG.Menu.Persistent;
 using YARG.Settings;
 
 namespace YARG.Gameplay
@@ -15,6 +18,13 @@ namespace YARG.Gameplay
     {
         private const double SECTION_RESTART_DELAY = 2;
         private const double PRACTICE_ENTRY_LOOKBACK = 10; // seconds
+
+        // Lessons start slow, and change speed depending on how it went
+        private const float LESSON_START_SPEED = 0.7f;
+        private const float LESSON_MIN_SPEED = 0.5f;
+        private const float LESSON_SPEED_STEP = 0.1f;
+        private const float LESSON_PASS_ACCURACY = 0.9f;
+        private const int LESSON_FAILS_TO_SLOW_DOWN = 2;
 
         [Header("References")]
         [SerializeField]
@@ -40,6 +50,12 @@ namespace YARG.Gameplay
         private uint _tickEnd;
 
         private uint _lastTick;
+
+        private Section _lesson;
+        private int     _lessonFails;
+        private bool    _isLessonLearned;
+        private bool    _isWholeRun;
+        private float   _speedBeforeLesson;
 
         public bool HasSelectedSection    { get; private set; }
         public bool HasUpdatedAbPositions { get; private set; }
@@ -104,6 +120,11 @@ namespace YARG.Gameplay
             double endPoint = TimeEnd + (SECTION_RESTART_DELAY * GameManager.SongSpeed);
             if (HasUpdatedAbPositions || GameManager.SongTime >= endPoint)
             {
+                if (_lesson is not null && _isWholeRun && !HasUpdatedAbPositions)
+                {
+                    FinishLessonRun();
+                }
+
                 ResetPractice();
             }
         }
@@ -132,10 +153,12 @@ namespace YARG.Gameplay
                 // Song speed
                 case MenuAction.Left:
                     GameManager.AdjustSongSpeedInPlace(-0.05f);
+                    _isWholeRun = false;
                     _practiceHud.ResetStats();
                     break;
                 case MenuAction.Right:
                     GameManager.AdjustSongSpeedInPlace(0.05f);
+                    _isWholeRun = false;
                     _practiceHud.ResetStats();
                     break;
                 // Reset
@@ -181,8 +204,88 @@ namespace YARG.Gameplay
             _pauseMenu.PushMenu(PauseMenuManager.Menu.SelectSections);
         }
 
+        /// <summary>
+        /// Practices a groove or fill over and over, faster each time it goes well.
+        /// </summary>
+        public void SetLesson(Section lesson)
+        {
+            if (_lesson is null)
+            {
+                _speedBeforeLesson = GameManager.SongSpeed;
+            }
+
+            _lesson = lesson;
+            _lessonFails = 0;
+            _isLessonLearned = false;
+            _sectionStartTick = lesson.Tick;
+            _sectionStartTime = lesson.Time;
+            _sectionEndTick = lesson.TickEnd;
+            _sectionEndTime = lesson.TimeEnd;
+
+            GameManager.SetSongSpeed(LESSON_START_SPEED);
+            SetPracticeSection(_sectionStartTick, _sectionEndTick, _sectionStartTime, _sectionEndTime);
+        }
+
+        private void FinishLessonRun()
+        {
+            int hit = 0;
+            int total = 0;
+            foreach (var player in GameManager.Players)
+            {
+                hit += player.NotesHit;
+                total += player.TotalNotes;
+                if (player.BaseStats is DrumsStats stats)
+                {
+                    // Otherwise, hitting everything all the time would do
+                    total += stats.Overhits;
+                }
+            }
+
+            if (total == 0)
+            {
+                return;
+            }
+
+            float speed = GameManager.SongSpeed;
+            if (hit >= total * LESSON_PASS_ACCURACY)
+            {
+                _lessonFails = 0;
+                if (speed >= 0.995f)
+                {
+                    if (!_isLessonLearned)
+                    {
+                        _isLessonLearned = true;
+                        ToastManager.ToastSuccess(Localize.Key("Gameplay.Practice.Lessons.Learned"));
+                    }
+
+                    return;
+                }
+
+                speed = Mathf.Min(1f, speed + LESSON_SPEED_STEP);
+            }
+            else if (++_lessonFails >= LESSON_FAILS_TO_SLOW_DOWN)
+            {
+                _lessonFails = 0;
+                speed = Mathf.Min(speed, Mathf.Max(LESSON_MIN_SPEED, speed - LESSON_SPEED_STEP));
+            }
+
+            // To a whole percentage, since adding steps up is slightly off
+            speed = Mathf.Round(speed * 100f) / 100f;
+            if (!Mathf.Approximately(speed, GameManager.SongSpeed))
+            {
+                GameManager.SetSongSpeed(speed);
+                _practiceHud.ResetStats();
+            }
+        }
+
         public void SetPracticeSection(Section start, Section end)
         {
+            if (_lesson is not null)
+            {
+                _lesson = null;
+                GameManager.SetSongSpeed(_speedBeforeLesson);
+            }
+
             if (start.Time > end.Time)
             {
                 (start, end) = (end, start);
@@ -235,7 +338,16 @@ namespace YARG.Gameplay
 
             GameManager.SetSongTime(timeStart, SettingsManager.Settings.PracticeRestartDelay.Value);
 
-            _practiceHud.SetSections(GetSectionsInPractice(_tickStart, _tickEnd));
+            if (_lesson is not null)
+            {
+                _practiceHud.SetSections(new[] { _lesson }, new[] { _lesson.Name });
+            }
+            else
+            {
+                _practiceHud.SetSections(GetSectionsInPractice(_tickStart, _tickEnd));
+            }
+
+            _isWholeRun = true;
             HasSelectedSection = true;
         }
 
@@ -289,6 +401,7 @@ namespace YARG.Gameplay
         public void ResetPractice()
         {
             _practiceHud.ResetPractice();
+            _isWholeRun = true;
 
             if (HasUpdatedAbPositions)
             {
