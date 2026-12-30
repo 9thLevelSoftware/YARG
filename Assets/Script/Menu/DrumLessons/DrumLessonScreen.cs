@@ -101,6 +101,8 @@ namespace YARG.Menu.DrumLessons
         private DrumExerciseGrader _grader;
         private StemMixer _mixer;
         private State _state;
+        // What was started last: listening or playing
+        private State _requestedState;
         // The tempo of what is playing
         private int _tempo;
         private int _session;
@@ -294,7 +296,9 @@ namespace YARG.Menu.DrumLessons
 
         private async UniTaskVoid StartAudio(State state)
         {
-            if (_state is State.Loading or State.Listening or State.Playing)
+            // The button of what is going on stops it, and the other one switches over
+            bool isRunning = _state is State.Loading or State.Listening or State.Playing;
+            if (isRunning && _requestedState == state)
             {
                 Stop();
                 return;
@@ -302,6 +306,7 @@ namespace YARG.Menu.DrumLessons
 
             StopAudio();
             _state = State.Loading;
+            _requestedState = state;
             int session = _session;
             var exercise = _exercise;
             int tempo = _progress.Get(exercise).Tempo;
