@@ -18,7 +18,10 @@ namespace YARG.Menu.DrumChartEditing
         private const float MIN_SPACE = 8f;
         private const float MAX_SPACE = 24f;
 
-        // With a sticking, the music is made as large as fits
+        // With a sticking, the music is made as large as it can be with this many lines on the page, so that the player
+        // sees what comes next
+        private const int FITTED_SYSTEMS = 2;
+        private const float MIN_STRETCH = 0.75f;
         private const float MIN_FITTED_SPACE = 10f;
         private const float MAX_FITTED_SPACE = 19f;
 
@@ -159,7 +162,8 @@ namespace YARG.Menu.DrumChartEditing
                     {
                         CreateLayout(space);
                         space--;
-                    } while (space >= MIN_FITTED_SPACE && SystemsPerPage < _layout.Systems.Count);
+                    } while (space >= MIN_FITTED_SPACE && (_layout.Stretch < MIN_STRETCH ||
+                        SystemsPerPage < Math.Min(FITTED_SYSTEMS, _layout.Systems.Count)));
                 }
             }
 
