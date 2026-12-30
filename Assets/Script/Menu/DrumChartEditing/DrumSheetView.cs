@@ -18,14 +18,18 @@ namespace YARG.Menu.DrumChartEditing
         private const float MIN_SPACE = 8f;
         private const float MAX_SPACE = 24f;
 
+        // With a sticking, the music is made as large as fits
+        private const float MIN_FITTED_SPACE = 10f;
+        private const float MAX_FITTED_SPACE = 19f;
+
         // In staff spaces
         private const float MARGIN = 1.5f;
         private const float HALF_HEAD = 0.59f;
         private const float LINE_THICKNESS = 0.12f;
         private const float CLICK_WIDTH = 0.9f;
         private const float CLICK_HEIGHT = 0.4f;
-        private const float LETTER_SIZE = 1.6f;
-        private const float GRACE_LETTER_SIZE = 1.2f;
+        private const float LETTER_SIZE = 2f;
+        private const float GRACE_LETTER_SIZE = 1.4f;
         private const float MARK_WIDTH = 1.1f;
         private const float MARK_HEIGHT = 0.45f;
 
@@ -58,8 +62,9 @@ namespace YARG.Menu.DrumChartEditing
         private float _space = DEFAULT_SPACE;
 
         private float SystemHeight => _layout.Height * _space;
-        // One more than fits, to show that the music goes on
-        private int ShownSystems => Math.Min(SystemsPerPage + 1, _layout.Systems.Count - _firstSystem);
+        // One more than fits, to show that the music goes on. Not with a sticking, since its page turns earlier instead.
+        private int ShownSystems =>
+            Math.Min(SystemsPerPage + (_stickings is null ? 1 : 0), _layout.Systems.Count - _firstSystem);
         private int SystemsPerPage => Mathf.Max(1, (int) (_transform.rect.height / SystemHeight));
 
         public DrumChartEditorSurface Surface { get; private set; }
@@ -143,13 +148,26 @@ namespace YARG.Menu.DrumChartEditing
             {
                 _size = size;
                 _scale = scale;
-                _space = Mathf.Max(1f, Mathf.Round(_zoom * scale)) / scale;
-                _layout = DrumNotationLayout.Create(_measures, _resolution, Mathf.Max(1f, size.x / _space - MARGIN * 2),
-                    _stickings);
+                if (_stickings is null)
+                {
+                    CreateLayout(_zoom);
+                }
+                else
+                {
+                    float space = MAX_FITTED_SPACE;
+                    do
+                    {
+                        CreateLayout(space);
+                        space--;
+                    } while (space >= MIN_FITTED_SPACE && SystemsPerPage < _layout.Systems.Count);
+                }
             }
 
             int current = _layout.FindSystem(tick);
-            if (current < _firstSystem || current >= _firstSystem + SystemsPerPage)
+            // The player has to see what comes next, so with a sticking the last line of a page becomes the first
+            bool needsNextLine = _stickings is not null && SystemsPerPage > 1 && current > _firstSystem &&
+                current == _firstSystem + SystemsPerPage - 1 && current < _layout.Systems.Count - 1;
+            if (current < _firstSystem || current >= _firstSystem + SystemsPerPage || needsNextLine)
             {
                 _firstSystem = current;
                 isChanged = true;
@@ -170,6 +188,18 @@ namespace YARG.Menu.DrumChartEditing
             float bottom = GetStaffY(current);
             _cursor.anchoredPosition = new Vector2(GetPageX(system.GetX(tick) + HALF_HEAD), bottom + 2.5f * _space);
             _cursor.sizeDelta = new Vector2(3f, 12f * _space);
+        }
+
+        private void CreateLayout(float space)
+        {
+            _space = Mathf.Max(1f, Mathf.Round(space * _scale)) / _scale;
+            _layout = DrumNotationLayout.Create(_measures, _resolution,
+                Mathf.Max(1f, _size.x / _space - MARGIN * 2), _stickings);
+        }
+
+        public void ShowCursor(bool isShown)
+        {
+            _cursor.gameObject.SetActive(isShown);
         }
 
         /// <summary>
@@ -301,7 +331,8 @@ namespace YARG.Menu.DrumChartEditing
                     var label = _letters[letterCount++];
                     string hand = letter.Hand == DrumHand.Right ? "R" : "L";
                     label.gameObject.SetActive(true);
-                    label.text = letter.IsGrace ? hand.ToLowerInvariant() : hand;
+                    label.text = hand;
+                    label.fontStyle = FontStyles.Bold;
                     label.fontSize = _space * (letter.IsGrace ? GRACE_LETTER_SIZE : LETTER_SIZE);
                     label.rectTransform.anchoredPosition = new Vector2(GetPageX(letter.X), bottom + _layout.LetterY * _space);
                 }

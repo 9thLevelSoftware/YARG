@@ -1539,10 +1539,24 @@
             "Early": "Early",
             "Late": "Late",
             "Ready": "Listen to it first, then play along with the click",
+            "Review": "Time for a review: can you still play it at the goal tempo?",
+            "ReviewTag": "Review",
+            "Next": "Next lesson",
+            "Pad": {
+                "Kick": "kick",
+                "RedDrum": "snare",
+                "YellowDrum": "high tom",
+                "BlueDrum": "middle tom",
+                "GreenDrum": "floor tom",
+                "YellowCymbal": "hi-hat",
+                "BlueCymbal": "ride",
+                "GreenCymbal": "crash"
+            },
             "ReadyHint": "R and L are your right and left hand. Your drums can't tell which hand hit them, so that part is up to you. While you play, the pads don't work as menu buttons. Press Esc to stop.",
             "NoDrums": "No drums are connected",
             "NoDrumsHint": "You can read and listen to every lesson. To play them, add a profile for your drums in the Profiles menu, and connect your kit to it.",
             "PlayHint": "Wait for the count-in, then start on the 1.",
+            "Legend": "Marks below the notes: green is on time, blue is early, orange is late, red is missed.",
             "ListenHint": "Follow the notes while you listen.",
             "NothingPlayed": "No hits arrived",
             "Passed": {
@@ -1567,8 +1581,9 @@
                 "MissedGraces": "Good! Few of the small notes arrived. They may be too close to the main note or too quiet, but many kits also can't pick them up, so trust your ears here.",
                 "WeakRight": "Good! If you followed the R and L, your right hand is quieter than your left. Watch that both sticks go equally high.",
                 "WeakLeft": "Good! If you followed the R and L, your left hand is quieter than your right. Watch that both sticks go equally high.",
-                "AlwaysEarly": "Good and steady, but always ahead of the click. That can be the delay of your setup: try the calibration in the settings.",
-                "AlwaysLate": "Good and steady, but always behind the click. That can be the delay of your setup: try the calibration in the settings.",
+                "AlwaysEarly": "Good and even, but mostly ahead of the click. That can be the delay of your setup: try the calibration in the settings.",
+                "AlwaysLate": "Good and even, but mostly behind the click. That can be the delay of your setup: try the calibration in the settings.",
+                "Loose": "Good! It's even enough to go on, but many hits still land a little before or after the click. Listen for the click to disappear under your note.",
                 "None": "Even and in time."
             },
             "Stats": {
@@ -1577,8 +1592,10 @@
                 "Spread": "Evenness: ±{0} ms (up to {1})",
                 "Early": "{0} ms early on average",
                 "Late": "{0} ms late on average",
+                "OnTime": "On the click on average",
                 "Dynamics": "Dynamics: {0}%",
-                "Graces": "{0} of {1} small notes"
+                "Graces": "{0} of {1} small notes",
+                "Weakest": "Work on: {0}"
             },
             "Damaged": "Your saved lesson progress can't be read. You can play, but nothing new will be saved.",
             "SaveFailed": "Your lesson progress couldn't be saved.",

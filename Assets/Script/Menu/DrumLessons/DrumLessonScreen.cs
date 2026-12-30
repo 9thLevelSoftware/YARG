@@ -70,7 +70,8 @@ namespace YARG.Menu.DrumLessons
         private const int MAX_CLOCK_SAMPLES = 1000;
 
         private static readonly Color OnTimeColor = new(0.1f, 0.65f, 0.3f, 1f);
-        private static readonly Color OffColor = new(0.9f, 0.6f, 0f, 1f);
+        private static readonly Color EarlyColor = new(0.2f, 0.5f, 0.95f, 1f);
+        private static readonly Color LateColor = new(0.95f, 0.55f, 0f, 1f);
         private static readonly Color MissedColor = new(0.85f, 0.15f, 0.15f, 1f);
         private static readonly Color LearnedColor = new(0.4f, 0.9f, 0.55f, 1f);
         private static readonly Color StripColor = new(0.03f, 0.035f, 0.06f, 1f);
@@ -78,6 +79,7 @@ namespace YARG.Menu.DrumLessons
         private readonly List<Row> _rows = new();
         private readonly Dictionary<DrumLessonUnit, TextMeshProUGUI> _unitLabels = new();
         private readonly List<Image> _dots = new();
+        private readonly Dictionary<(uint Tick, FourLaneDrumPad Pad), Image> _noteDots = new();
         private readonly int[] _roundRobin = new int[(int) DrumsAction.Kick + 1];
 
         private RectTransform _viewport;
@@ -158,7 +160,7 @@ namespace YARG.Menu.DrumLessons
 
             // The layout is needed to scroll to the exercise
             Canvas.ForceUpdateCanvases();
-            Select(_progress.GetNext());
+            Select(_progress.GetNext(DateTime.UtcNow));
         }
 
         public void Close()
@@ -212,7 +214,8 @@ namespace YARG.Menu.DrumLessons
             _exercise = exercise;
             _title.text = GetName(exercise);
             _text.text = Localize.Key(LOCALIZATION_KEY, "Exercise", exercise.Id, "Text");
-            _headline.text = Localize.Key(LOCALIZATION_KEY, _player is null ? "NoDrums" : "Ready");
+            _headline.text = Localize.Key(LOCALIZATION_KEY, _player is null ? "NoDrums"
+                : _progress.IsReviewDue(exercise, DateTime.UtcNow) ? "Review" : "Ready");
             _headline.color = Color.white;
             _feedback.text = Localize.Key(LOCALIZATION_KEY, _player is null ? "NoDrumsHint" : "ReadyHint");
 
@@ -249,7 +252,9 @@ namespace YARG.Menu.DrumLessons
                 int best = _progress.Exercises.TryGetValue(row.Exercise.Id, out var progress) ? progress.BestTempo : 0;
                 row.Background.color = row.Exercise == _exercise ? SelectedColor : ButtonColor;
                 row.Name.color = row.Tempo.color = isLearned && row.Exercise != _exercise ? LearnedColor : Color.white;
-                row.Tempo.text = $"{best}/{row.Exercise.GoalTempo}";
+                row.Tempo.text = _progress.IsReviewDue(row.Exercise, DateTime.UtcNow)
+                    ? Localize.Key(LOCALIZATION_KEY, "ReviewTag")
+                    : $"{best}/{row.Exercise.GoalTempo}";
             }
 
             foreach (var (unit, label) in _unitLabels)
@@ -394,15 +399,25 @@ namespace YARG.Menu.DrumLessons
                 SetScheme(CreateMenuScheme());
             }
 
-            if (_state is not (State.Listening or State.Playing))
+            // While no menu buttons work, Escape has to be handled here
+            bool isEscapePressed = Keyboard.current?.escapeKey.wasPressedThisFrame ?? false;
+            if (isEscapePressed && _state == State.Ending)
             {
-                _sheet.Render(0);
+                Close();
                 return;
             }
 
-            if (Keyboard.current?.escapeKey.wasPressedThisFrame ?? false)
+            if (isEscapePressed && _state is (State.Loading or State.Listening or State.Playing))
             {
                 Stop();
+                return;
+            }
+
+            bool isRunning = _state is State.Listening or State.Playing;
+            _sheet.ShowCursor(isRunning);
+            if (!isRunning)
+            {
+                _sheet.Render(0);
                 return;
             }
 
@@ -428,6 +443,10 @@ namespace YARG.Menu.DrumLessons
             else
             {
                 _headline.text = string.Empty;
+                if (_state == State.Playing)
+                {
+                    _feedback.text = Localize.Key(LOCALIZATION_KEY, "Legend");
+                }
             }
 
             if (_state == State.Playing)
@@ -499,9 +518,15 @@ namespace YARG.Menu.DrumLessons
             var judgement = _grader.AddHit(time, pad, input.Axis, out var tick);
             if (tick is { } hitTick)
             {
-                var color = judgement == DrumHitJudgement.OnTime ? OnTimeColor : OffColor;
+                var color = judgement switch
+                {
+                    DrumHitJudgement.Early => EarlyColor,
+                    DrumHitJudgement.Late  => LateColor,
+                    _                      => OnTimeColor,
+                };
                 _sheet.SetMark(hitTick, color);
-                AddDot(time - _exercise.GetTime(hitTick, _tempo), color);
+                SetDot((hitTick, _exercise.IsForAnyPad ? FourLaneDrumPad.RedDrum : pad),
+                    time - _exercise.GetTime(hitTick, _tempo), color);
             }
         }
 
@@ -573,7 +598,7 @@ namespace YARG.Menu.DrumLessons
                 return;
             }
 
-            var step = _progress.AddAttempt(_exercise, result.IsPassed);
+            var step = _progress.AddAttempt(_exercise, result.IsPassed, DateTime.UtcNow);
             if (_canSave && !DrumLessonProgressContainer.Save(ProfileId, _progress))
             {
                 ToastManager.ToastError(Localize.Key(LOCALIZATION_KEY, "SaveFailed"));
@@ -588,12 +613,20 @@ namespace YARG.Menu.DrumLessons
                 Localize.KeyFormat((LOCALIZATION_KEY, "Stats", "Notes"), result.Hits, result.Notes),
                 Localize.KeyFormat((LOCALIZATION_KEY, "Stats", "Spread"),
                     ToMilliseconds(result.Spread), ToMilliseconds(result.SpreadLimit)),
-                Localize.KeyFormat((LOCALIZATION_KEY, "Stats", result.AverageOffset < 0 ? "Early" : "Late"),
-                    ToMilliseconds(Math.Abs(result.AverageOffset))),
+                ToMilliseconds(result.AverageOffset) == 0
+                    ? Localize.Key(LOCALIZATION_KEY, "Stats", "OnTime")
+                    : Localize.KeyFormat((LOCALIZATION_KEY, "Stats", result.AverageOffset < 0 ? "Early" : "Late"),
+                        ToMilliseconds(Math.Abs(result.AverageOffset))),
             };
             if (result.Extras > 0)
             {
                 stats.Insert(1, Localize.KeyFormat((LOCALIZATION_KEY, "Stats", "Extras"), result.Extras));
+            }
+
+            if (result.WeakestPad is { } weakest)
+            {
+                stats.Add(Localize.KeyFormat((LOCALIZATION_KEY, "Stats", "Weakest"),
+                    Localize.Key(LOCALIZATION_KEY, "Pad", weakest)));
             }
 
             if (result.Dynamics is { } dynamics)
@@ -612,9 +645,15 @@ namespace YARG.Menu.DrumLessons
             static int ToMilliseconds(double seconds) => (int) Math.Round(seconds * 1000);
         }
 
-        private void AddDot(double offset, Color color)
+        private void SetDot((uint, FourLaneDrumPad) note, double offset, Color color)
         {
-            var dot = _dots[_dotCount++ % MAX_TIMING_DOTS];
+            // If a note is hit again, the first hit was only its grace note
+            if (!_noteDots.TryGetValue(note, out var dot))
+            {
+                dot = _dots[_dotCount++ % MAX_TIMING_DOTS];
+                _noteDots.Add(note, dot);
+            }
+
             float x = Mathf.Clamp01((float) (offset / TIMING_RANGE + 1) / 2f);
             dot.color = new Color(color.r, color.g, color.b, 0.6f);
             dot.rectTransform.anchorMin = new Vector2(x, 0.15f);
@@ -625,6 +664,7 @@ namespace YARG.Menu.DrumLessons
         private void ClearDots()
         {
             _dotCount = 0;
+            _noteDots.Clear();
             foreach (var dot in _dots)
             {
                 dot.gameObject.SetActive(false);
@@ -643,7 +683,7 @@ namespace YARG.Menu.DrumLessons
             _title.alignment = TextAlignmentOptions.Left;
             SetAnchors(_title.rectTransform, new(LEFT, 0.92f), new(RIGHT, 0.985f));
 
-            _text = CreateText("Text", transform, string.Empty, 25f);
+            _text = CreateText("Text", transform, string.Empty, 22f);
             _text.alignment = TextAlignmentOptions.TopLeft;
             SetAnchors(_text.rectTransform, new(LEFT, 0.765f), new(RIGHT, 0.915f));
 
@@ -670,19 +710,22 @@ namespace YARG.Menu.DrumLessons
 
             var early = CreateText("Early", transform, Localize.Key(LOCALIZATION_KEY, "Early"), 22f);
             SetAnchors(early.rectTransform, new(LEFT, 0.285f), new(LEFT + 0.075f, 0.32f));
+            early.color = EarlyColor;
             var late = CreateText("Late", transform, Localize.Key(LOCALIZATION_KEY, "Late"), 22f);
             SetAnchors(late.rectTransform, new(RIGHT - 0.075f, 0.285f), new(RIGHT, 0.32f));
+            late.color = LateColor;
 
             _headline = CreateText("Headline", transform, string.Empty, 34f);
             SetAnchors(_headline.rectTransform, new(LEFT, 0.215f), new(RIGHT, 0.275f));
             _feedback = CreateText("Feedback", transform, string.Empty, 24f);
             SetAnchors(_feedback.rectTransform, new(LEFT, 0.11f), new(RIGHT, 0.21f));
 
-            _listenLabel = AddButton("Listen", 0.3f, 0.43f, ButtonColor, Listen);
-            _playLabel = AddButton("Play", 0.44f, 0.6f, ConfirmColor, Play);
-            AddButton("Slower", 0.62f, 0.7f, ButtonColor, () => ChangeTempo(-1));
+            _listenLabel = AddButton("Listen", 0.3f, 0.4f, ButtonColor, Listen);
+            _playLabel = AddButton("Play", 0.41f, 0.51f, ConfirmColor, Play);
+            AddButton("Next", 0.52f, 0.62f, ButtonColor, () => SelectOther(1));
+            AddButton("Slower", 0.64f, 0.72f, ButtonColor, () => ChangeTempo(-1));
             _tempoLabel = CreateText("Tempo", transform, string.Empty, 26f);
-            SetAnchors(_tempoLabel.rectTransform, new(0.705f, 0.02f), new(0.885f, 0.095f));
+            SetAnchors(_tempoLabel.rectTransform, new(0.725f, 0.02f), new(0.885f, 0.095f));
             AddButton("Faster", 0.89f, 0.98f, ButtonColor, () => ChangeTempo(1));
 
             TextMeshProUGUI AddButton(string key, float left, float right, Color color, Action onClick)
