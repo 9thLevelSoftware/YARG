@@ -1527,6 +1527,371 @@
             },
             "Playlists": "Playlists"
         },
+        "DrumLessons": {
+            "Title": "Drum Lessons",
+            "UnitProgress": "{0}  ({1}/{2})",
+            "Tempo": "{0} BPM (goal {1})",
+            "Play": "Play",
+            "Listen": "Listen",
+            "Stop": "Stop",
+            "Slower": "Slower",
+            "Faster": "Faster",
+            "Early": "Early",
+            "Late": "Late",
+            "Ready": "Listen to it first, then play along with the click",
+            "ReadyHint": "R and L are your right and left hand. Your drums can't tell which hand hit them, so that part is up to you. While you play, the pads don't work as menu buttons. Press Esc to stop.",
+            "NoDrums": "No drums are connected",
+            "NoDrumsHint": "You can read and listen to every lesson. To play them, add a profile for your drums in the Profiles menu, and connect your kit to it.",
+            "PlayHint": "Wait for the count-in, then start on the 1.",
+            "ListenHint": "Follow the notes while you listen.",
+            "NothingPlayed": "No hits arrived",
+            "Passed": {
+                "Same": "Passed!",
+                "Faster": "Passed! Next at {0} BPM",
+                "Learned": "Learned! Go on to the next one, or keep going at {0} BPM"
+            },
+            "Failed": {
+                "Same": "Not yet. Once more at {0} BPM",
+                "Slower": "Let's take it slower, at {0} BPM"
+            },
+            "Advice": {
+                "NothingPlayed": "Check that your kit is connected to your profile, and that its pads are set up there.",
+                "MissedNotes": "Some notes are missing. Only think about the pattern for now, and slow down as much as you need.",
+                "ExtraHits": "There were hits that aren't in the pattern. Check it against the notes. If a pad counts one hit twice, turn down its sensitivity on your kit.",
+                "Rushing": "You got faster along the way. Listen to the click more than to yourself, and count out loud.",
+                "Dragging": "You got slower along the way. Relax your hands, and count out loud to keep moving.",
+                "HandsApart": "If you followed the R and L, one hand comes later than the other. Play each hand alone at this tempo, and then put them back together.",
+                "Uneven": "The notes are right, but the spaces between them aren't even yet. A little slower and very relaxed will help more than repeating it at this tempo.",
+                "LouderAccents": "The accents don't stand out yet. Lift the stick higher for them, and keep the other notes closer to the head.",
+                "SofterGhosts": "The ghost notes are too loud. Start them just above the head and let the stick fall.",
+                "MissedGraces": "Good! Few of the small notes arrived. They may be too close to the main note or too quiet, but many kits also can't pick them up, so trust your ears here.",
+                "WeakRight": "Good! If you followed the R and L, your right hand is quieter than your left. Watch that both sticks go equally high.",
+                "WeakLeft": "Good! If you followed the R and L, your left hand is quieter than your right. Watch that both sticks go equally high.",
+                "AlwaysEarly": "Good and steady, but always ahead of the click. That can be the delay of your setup: try the calibration in the settings.",
+                "AlwaysLate": "Good and steady, but always behind the click. That can be the delay of your setup: try the calibration in the settings.",
+                "None": "Even and in time."
+            },
+            "Stats": {
+                "Notes": "{0} of {1} notes",
+                "Extras": "{0} extra",
+                "Spread": "Evenness: ±{0} ms (up to {1})",
+                "Early": "{0} ms early on average",
+                "Late": "{0} ms late on average",
+                "Dynamics": "Dynamics: {0}%",
+                "Graces": "{0} of {1} small notes"
+            },
+            "Damaged": "Your saved lesson progress can't be read. You can play, but nothing new will be saved.",
+            "SaveFailed": "Your lesson progress couldn't be saved.",
+            "AudioFailed": "The lesson's sound couldn't be played.",
+            "Unit": {
+                "FirstStrokes": "First Strokes",
+                "FirstGrooves": "First Grooves",
+                "Rolls": "Rolls",
+                "Paradiddles": "Paradiddles",
+                "Flams": "Flams",
+                "Drags": "Drags",
+                "MoreGrooves": "More Grooves",
+                "AroundTheKit": "Around the Kit"
+            },
+            "Exercise": {
+                "SteadyEighths": {
+                    "Name": "Steady Eighths",
+                    "Text": "Two notes on every click, right and left in turn. Hold the sticks loosely and let them bounce back up by themselves. Aim for one even stream in which nobody could tell your hands apart."
+                },
+                "CountingLadder": {
+                    "Name": "Counting Ladder",
+                    "Text": "One, two, then four notes on every click, and back to two. Count out loud: \"1 2 3 4\", \"1 and 2 and\", \"1 e and a\". The click stays the same, so only the space between your notes changes. Most people rush at each change."
+                },
+                "EachHand": {
+                    "Name": "Each Hand Alone",
+                    "Text": "A whole measure with the right hand, then one with the left. Your weaker hand has nowhere to hide here. Lift both sticks to the same height, and stop for a moment if a forearm gets tight."
+                },
+                "AccentsAndTaps": {
+                    "Name": "Accents and Taps",
+                    "Text": "One loud note, then three quiet ones. Start the accent with the stick high, and stop it close to the head so that the taps come out low. Before the next accent, lift the stick with the last tap. The height of the stick makes the volume, not muscle."
+                },
+                "LoudAndSoft": {
+                    "Name": "Loud Right, Soft Left",
+                    "Text": "Accents in the right hand and ghost notes in the left. Ghost notes start a finger's width above the head and should feel like they fall by themselves. Turning it around, with the left hand leading, is just as useful."
+                },
+                "SteadyHiHat": {
+                    "Name": "Steady Hi-Hat",
+                    "Text": "Every groove here is built on this: two even notes per click on the closed hi-hat. Count \"1 and 2 and 3 and 4 and\" while you play."
+                },
+                "HiHatAndKick": {
+                    "Name": "Hi-Hat and Kick",
+                    "Text": "Add the kick on 1 and 3. Listen for hand and foot landing as one sound. If you hear two, slow down until they join."
+                },
+                "RockBeat": {
+                    "Name": "Basic Rock Beat",
+                    "Text": "Kick on 1 and 3, snare on 2 and 4. Hundreds of songs use exactly this. Keep the hi-hat a little quieter than the snare, and don't let it stop when the other hand comes in."
+                },
+                "RockBeatDoubleKick": {
+                    "Name": "Two Kicks in a Row",
+                    "Text": "The same beat with one more kick, right after 3. Play the first of the two a bit lighter, so that the foot doesn't have to start twice from nothing."
+                },
+                "SyncopatedKick": {
+                    "Name": "Kick Between the Beats",
+                    "Text": "The second kick now comes just before 3, on the \"and\" of 2. Say \"and\" out loud when it comes. The hi-hat must not follow the foot."
+                },
+                "FourOnTheFloor": {
+                    "Name": "Four on the Floor",
+                    "Text": "The kick is on every click, and the hi-hat only in between. It's easy to drag here, so let the kick sit exactly on the click."
+                },
+                "DiscoBeat": {
+                    "Name": "Disco Hi-Hat",
+                    "Text": "The hi-hat opens between the clicks and closes on them. Lift your foot just before the open note, and press it down together with the next kick. The circle in the notes means open. The app shows this, but doesn't check it."
+                },
+                "WaltzBeat": {
+                    "Name": "Waltz",
+                    "Text": "Three clicks to a measure instead of four: kick on 1, snare on 2 and 3. Count \"1 and 2 and 3 and\"."
+                },
+                "SixEightBeat": {
+                    "Name": "Six-Eight Ballad",
+                    "Text": "Each click now has three notes, and a measure has two clicks. Kick on the first, snare on the second. Many slow ballads feel like this. The soft clicks show you all six."
+                },
+                "SingleStrokeRoll": {
+                    "Name": "Single Stroke Roll",
+                    "Text": "One note with each hand in turn. It is the most used rudiment of all, and speed comes from being relaxed, not from trying harder. If the sticks start to sound like a gallop, slow down."
+                },
+                "DoubleStrokeRoll": {
+                    "Name": "Double Stroke Roll",
+                    "Text": "Two with each hand. When it's slow, both notes are turns of the wrist. As it gets faster, the fingers help with the second. The second note is usually too weak, so listen to that one."
+                },
+                "InvertedDoubles": {
+                    "Name": "Inverted Doubles",
+                    "Text": "A double stroke roll that starts in the middle of a pair, so that the weak second note now falls on the strong part of the beat. This is the quickest way to hear and fix uneven doubles."
+                },
+                "FiveStrokeRoll": {
+                    "Name": "Five Stroke Roll",
+                    "Text": "Two doubles and one accent. The accent lands on a click, and each roll starts with the other hand. Think of the doubles as a run-up to the accent."
+                },
+                "SingleStrokeFour": {
+                    "Name": "Single Stroke Four",
+                    "Text": "Three quick notes that lead to an accent on the next click. A very common fill all by itself. Don't crowd the triplet: its three notes fill the whole beat."
+                },
+                "SixStrokeRoll": {
+                    "Name": "Six Stroke Roll",
+                    "Text": "An accent at each end and two doubles in between. The two accents end up next to each other, which gives it its rolling sound. Keep the doubles low."
+                },
+                "SevenStrokeRoll": {
+                    "Name": "Seven Stroke Roll",
+                    "Text": "Three doubles and an accent, always starting with the right hand and ending with the left. Rest on 4 and use it to loosen your grip."
+                },
+                "NineStrokeRoll": {
+                    "Name": "Nine Stroke Roll",
+                    "Text": "Four doubles and an accent. It starts with the other hand in the next measure, so prepare for that during the rest."
+                },
+                "TripleStrokeRoll": {
+                    "Name": "Triple Stroke Roll",
+                    "Text": "Three with each hand. Let the stick bounce, then close your fingers a little to bring out the third note. Good training for doubles too."
+                },
+                "SingleStrokeSeven": {
+                    "Name": "Single Stroke Seven",
+                    "Text": "Six quick single strokes that end on the next click. That is a lot of notes in one beat, so start slowly and keep the sticks low."
+                },
+                "TenStrokeRoll": {
+                    "Name": "Ten Stroke Roll",
+                    "Text": "Four doubles, then two accents, one with each hand. Lift the sticks for the accents without speeding up."
+                },
+                "ElevenStrokeRoll": {
+                    "Name": "Eleven Stroke Roll",
+                    "Text": "Five doubles and an accent that falls between the clicks. Count \"1 e and a 2 e and a 3 e and\", and the accent is on that last \"and\"."
+                },
+                "ThirteenStrokeRoll": {
+                    "Name": "Thirteen Stroke Roll",
+                    "Text": "Three beats of doubles that end with an accent on 4. By now the doubles should be one smooth sound."
+                },
+                "FifteenStrokeRoll": {
+                    "Name": "Fifteen Stroke Roll",
+                    "Text": "Seven doubles and an accent just before the measure ends. There is no rest, so the next roll starts right after the accent."
+                },
+                "SeventeenStrokeRoll": {
+                    "Name": "Seventeen Stroke Roll",
+                    "Text": "A full measure of doubles that ends on the first click of the next. Try to keep the same volume all the way through."
+                },
+                "MultipleBounceRoll": {
+                    "Name": "Multiple Bounce Roll",
+                    "Text": "Press each stick gently into the head, so that it buzzes instead of bouncing once. Let the buzz of one hand run into the next until there's no gap. Only the start of each buzz is checked."
+                },
+                "SingleParadiddle": {
+                    "Name": "Single Paradiddle",
+                    "Text": "Right left right right, left right left left. The double at the end switches the leading hand. Accent the first note of each group and keep the other three low."
+                },
+                "DoubleParadiddle": {
+                    "Name": "Double Paradiddle",
+                    "Text": "Like the single one with two more notes in front, so that it fits triplets. It is spread over two clicks, and the accent falls on every other one."
+                },
+                "ParadiddleDiddle": {
+                    "Name": "Paradiddle-Diddle",
+                    "Text": "One pair of single notes and two doubles. It never switches hands, which makes it easy to play fast. Also try it starting with the left."
+                },
+                "TripleParadiddle": {
+                    "Name": "Triple Paradiddle",
+                    "Text": "Six single notes, then the double that switches hands. An accent comes only once every two clicks, so count along."
+                },
+                "MovingAccents": {
+                    "Name": "Moving Accents",
+                    "Text": "Single paradiddles, but the accent moves one note further in each measure. The hands never change, only the volume does. This is what makes paradiddles useful in music."
+                },
+                "Flam": {
+                    "Name": "Flam",
+                    "Text": "A quiet grace note just before the main note, so close that they sound like one thick note. Hold one stick low and the other high, and let both fall at the same time. The low one arrives first by itself."
+                },
+                "FlamTap": {
+                    "Name": "Flam Tap",
+                    "Text": "A flam and then a tap with the same hand. Each hand plays three times in a row: main note, tap, grace note. Let those three get quieter like a bouncing ball."
+                },
+                "FlamAccent": {
+                    "Name": "Flam Accent",
+                    "Text": "Triplets with a flam on every click. Play them without the grace notes first, then with accents, and add the flams last. The hands switch each time."
+                },
+                "Flamacue": {
+                    "Name": "Flamacue",
+                    "Text": "A flam, then an accent on the very next note, which is the unusual part. It ends with another flam. Keep the first flam quiet, so that the accent after it stands out."
+                },
+                "FlamParadiddle": {
+                    "Name": "Flam Paradiddle",
+                    "Text": "A paradiddle with a flam on the first note. After the double, that same hand must play the grace note right away, so keep it low."
+                },
+                "FlammedMill": {
+                    "Name": "Flammed Mill",
+                    "Text": "A paradiddle that begins with its double, with a flam on top. The two notes at the start are with the same hand: first the accent, then the tap."
+                },
+                "FlamParadiddleDiddle": {
+                    "Name": "Flam Paradiddle-Diddle",
+                    "Text": "A paradiddle-diddle with a flam on the first note. This one does switch hands: the hand that plays the last double goes straight on to the next accent."
+                },
+                "SwissArmyTriplet": {
+                    "Name": "Swiss Army Triplet",
+                    "Text": "Sounds like a flam accent, but uses a double and stays on the same hand. Two with the right hand leading, then two with the left."
+                },
+                "InvertedFlamTap": {
+                    "Name": "Inverted Flam Tap",
+                    "Text": "A flam, then a tap with the hand that played the grace note. That hand has to go from very low to a normal note and is then the main hand of the next flam."
+                },
+                "Pataflafla": {
+                    "Name": "Pataflafla",
+                    "Text": "Four notes with flams on the first and the last. Two flams follow each other directly, from one hand to the other. Learn that spot by itself before you play the whole pattern."
+                },
+                "FlamDrag": {
+                    "Name": "Flam Drag",
+                    "Text": "A flam accent whose middle note is a quick double. The flam, the double and the last note each start one part of the triplet."
+                },
+                "Drag": {
+                    "Name": "Drag",
+                    "Text": "Two quiet grace notes before the main note, bounced with one hand. It's one light movement, not two strokes. They should rustle in front of the note, never cover it."
+                },
+                "SingleDragTap": {
+                    "Name": "Single Drag Tap",
+                    "Text": "A drag and then an accent with the other hand. Alternate them smoothly, with the drag much quieter than the accent."
+                },
+                "DoubleDragTap": {
+                    "Name": "Double Drag Tap",
+                    "Text": "Two drags and an accent, three notes to a click. The hand that plays both drags has little time, so let the stick do the bouncing."
+                },
+                "LessonTwentyFive": {
+                    "Name": "Lesson 25",
+                    "Text": "A drag, a tap, and an accent that is as long as both of them together. Its odd name comes from an old drum manual, and today you mostly hear it in fills and marches."
+                },
+                "SingleDragadiddle": {
+                    "Name": "Single Dragadiddle",
+                    "Text": "A paradiddle whose first note is split into a quick double. The rest of it doesn't get any faster. Only the first two notes do."
+                },
+                "DragParadiddleOne": {
+                    "Name": "Drag Paradiddle No. 1",
+                    "Text": "An accent, then a paradiddle that starts with a drag. There are six counts from one accent to the next."
+                },
+                "DragParadiddleTwo": {
+                    "Name": "Drag Paradiddle No. 2",
+                    "Text": "As No. 1, but with one more drag after the accent. Count the accent and the two drags as an even \"1 and 2\"."
+                },
+                "SingleRatamacue": {
+                    "Name": "Single Ratamacue",
+                    "Text": "A drag that starts a triplet, and an accent on the next click. Say its name while you play: \"ra-ta-ma-CUE\". The rhythm is in the word."
+                },
+                "DoubleRatamacue": {
+                    "Name": "Double Ratamacue",
+                    "Text": "One more drag before the ratamacue. It takes three clicks, so the measure has three beats."
+                },
+                "TripleRatamacue": {
+                    "Name": "Triple Ratamacue",
+                    "Text": "Two drags before the ratamacue, and four clicks in all. Keep the first two drags exactly on the click."
+                },
+                "HalfTime": {
+                    "Name": "Half-Time",
+                    "Text": "One snare in each measure, on 3. The hi-hat goes on as before, but everything feels twice as slow. The gaps are long, so keep counting."
+                },
+                "SixteenthHiHat": {
+                    "Name": "Two-Handed Hi-Hat",
+                    "Text": "Both hands play the hi-hat, four notes on every click. The right hand moves to the snare on 2 and 4 and has to be back in time for its next note."
+                },
+                "GhostNotes": {
+                    "Name": "Ghost Notes",
+                    "Text": "A plain beat with two very quiet snare notes between the loud ones. Keep the left stick low after each loud note. If you clearly notice the ghost notes, they're too loud."
+                },
+                "FunkBeat": {
+                    "Name": "Funk Beat",
+                    "Text": "More ghost notes, two kicks close together, and an open hi-hat at the end that closes on the next 1. Learn the hands first, and then add the foot."
+                },
+                "Shuffle": {
+                    "Name": "Shuffle",
+                    "Text": "Each click has three parts, and the hi-hat leaves out the middle one: \"1 - a 2 - a\". That uneven, swinging feel is the point, so don't let it turn into even notes."
+                },
+                "HalfTimeShuffle": {
+                    "Name": "Half-Time Shuffle",
+                    "Text": "The shuffle's hi-hat, one loud snare on 3, and ghost notes in the gaps that the hi-hat leaves. The left hand only ever plays between two hi-hat notes, except on 3."
+                },
+                "SwingRide": {
+                    "Name": "Swing",
+                    "Text": "The ride plays the \"ding, ding-a ding\" of jazz. The kick stays very light on every click, more felt than heard, and the snare answers just before 3 and before 1."
+                },
+                "BossaNova": {
+                    "Name": "Bossa Nova",
+                    "Text": "The snare plays a two-measure pattern that crosses the steady hi-hat, and the foot rocks underneath. Lay the stick across the snare and click it on the rim if you can. Learn hands and foot separately."
+                },
+                "ParadiddleGroove": {
+                    "Name": "Paradiddle Groove",
+                    "Text": "Paradiddles with the right hand on the hi-hat and the left on the snare. Suddenly the rudiment is a funk beat. Bring out the accents and keep all the other snare notes quiet."
+                },
+                "SinglesOverKick": {
+                    "Name": "Singles over the Kick",
+                    "Text": "A single stroke roll with the kick on every click. The foot shows you at once if your hands aren't even."
+                },
+                "DoublesOverKick": {
+                    "Name": "Doubles over the Kick",
+                    "Text": "A double stroke roll with the kick on every click. The kick always meets the first note of a double."
+                },
+                "QuarterNoteFill": {
+                    "Name": "First Fill",
+                    "Text": "Three measures of the rock beat, and then one note on every click: snare, high tom, middle tom, floor tom. A simple fill that stays in time beats a fast one that doesn't."
+                },
+                "SixteenthNoteFill": {
+                    "Name": "Around the Toms",
+                    "Text": "Three measures of beat, then four quick notes on each drum. Finish on the crash in the next round. Most people rush the fill, so keep listening to the click."
+                },
+                "ParadiddlesAroundTheKit": {
+                    "Name": "Paradiddles Around the Kit",
+                    "Text": "One paradiddle on each drum, from the snare to the floor tom. As the leading hand changes every time, your arms don't cross."
+                },
+                "SixStrokeFill": {
+                    "Name": "Six Stroke Roll Fill",
+                    "Text": "A six stroke roll with its accents on the toms and the doubles on the snare. The right hand takes the floor tom and the left the high tom. It sounds harder than it is."
+                },
+                "AccentsOnToms": {
+                    "Name": "Accents on the Toms",
+                    "Text": "Single strokes on the snare, with accents that go to the toms. The accents come every four notes, and every two in the last beat."
+                },
+                "HandsAndFeet": {
+                    "Name": "Hands and Feet",
+                    "Text": "Right, left, foot, in triplets. The aim is one even line of three sounds. The foot tends to come late, so listen to the space before it."
+                },
+                "FlamsAroundTheKit": {
+                    "Name": "Flams Around the Kit",
+                    "Text": "Flam taps that move one drum further on every click. Both sticks have to arrive over the new drum together, or the flam falls apart."
+                }
+            }
+        },
         "DrumChartEditor": {
             "Loading": "Loading...",
             "LoadFailed": "This song's drum chart couldn't be loaded.",
