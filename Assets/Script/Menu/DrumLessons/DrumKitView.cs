@@ -265,12 +265,14 @@ namespace YARG.Menu.DrumLessons
         private void FitKit(Vector2 size)
         {
             float width = Mathf.Max(MIN_WIDTH, _shown.width, _shown.height * size.x / size.y);
-            // Never past the edges of the stage
-            width = Mathf.Min(width, StageRect.width, StageRect.height * size.x / size.y);
+            // Not past the edges of the stage, unless what is played wouldn't fit otherwise
+            width = Mathf.Min(width, StageRect.width, Mathf.Max(_shown.width, StageRect.height * size.x / size.y));
             var half = new Vector2(width, width * size.y / size.x) / 2f;
             var center = new Vector2(
                 Mathf.Clamp(_shown.center.x, StageRect.xMin + half.x, StageRect.xMax - half.x),
-                Mathf.Clamp(_shown.center.y, StageRect.yMin + half.y, StageRect.yMax - half.y));
+                half.y * 2f > StageRect.height
+                    ? StageRect.center.y
+                    : Mathf.Clamp(_shown.center.y, StageRect.yMin + half.y, StageRect.yMax - half.y));
 
             float scale = size.x / width;
             _kit.localScale = new Vector3(scale, scale, 1f);
@@ -283,6 +285,16 @@ namespace YARG.Menu.DrumLessons
                 var distance = piece.Position - center;
                 bool fits = Mathf.Abs(distance.x) + piece.Radius <= half.x && Mathf.Abs(distance.y) + piece.Radius <= half.y;
                 piece.Root.SetActive(fits || _used.Contains(piece.Pad));
+            }
+
+            // The kick carries these, so without it they would float
+            bool hasKick = _pieces.First(i => i.Pad == FourLaneDrumPad.Kick).Root.activeSelf;
+            foreach (var piece in _pieces)
+            {
+                if (!hasKick && piece.Pad is (FourLaneDrumPad.YellowDrum or FourLaneDrumPad.BlueDrum) && !_used.Contains(piece.Pad))
+                {
+                    piece.Root.SetActive(false);
+                }
             }
         }
 
