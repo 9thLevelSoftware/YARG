@@ -29,6 +29,8 @@ namespace YARG.Menu.DrumLessons
             /// <summary>Half the width of the playing surface.</summary>
             public readonly float Radius;
 
+            /// <summary>Everything that the piece consists of.</summary>
+            public GameObject Root;
             public Image Tint;
             public Image Glow;
 
@@ -53,7 +55,10 @@ namespace YARG.Menu.DrumLessons
         private const float CAMERA_PITCH = 40f * Mathf.Deg2Rad;
 
         private const float STICK_WIDTH = 12f;
-        private const float SHADOW_WIDTH = 24f;
+        /// <summary>How wide sticks are at least on the screen. Thicker than they should be if all of the kit is shown.</summary>
+        private const float MIN_SHOWN_STICK_WIDTH = 10f;
+        /// <summary>The width of the shadow's picture, compared to the stick's.</summary>
+        private const float SHADOW_WIDTH = 2f;
         /// <summary>The part of a stick that casts a shadow. The rest is not above the pad.</summary>
         private const float SHADOW_LENGTH = 0.45f;
         /// <summary>How far the soft edge of the shadow goes past the tip, compared to its length.</summary>
@@ -80,6 +85,7 @@ namespace YARG.Menu.DrumLessons
 
         private static readonly Color RightColor = new(1f, 0.7f, 0.12f, 1f);
         private static readonly Color LeftColor = new(0.6f, 0.35f, 1f, 1f);
+        private static readonly Color FootColor = new(0.3f, 0.75f, 1f, 1f);
 
         // From back to front
         private readonly Piece[] _pieces =
@@ -105,6 +111,12 @@ namespace YARG.Menu.DrumLessons
 
         private DrumStickAnimation _animation;
         private Rect _shown;
+        private HashSet<FourLaneDrumPad> _used;
+        private float _stickWidth = STICK_WIDTH;
+
+        // What was drawn last, to do nothing as long as nothing moves
+        private double? _renderedTime;
+        private Vector2 _renderedSize;
 
         public static DrumKitView Create(Transform parent)
         {
@@ -119,44 +131,44 @@ namespace YARG.Menu.DrumLessons
         {
             _transform = (RectTransform) transform;
             gameObject.AddComponent<RectMask2D>();
-            _kit = new GameObject("Kit", typeof(RectTransform)) { layer = gameObject.layer }.GetComponent<RectTransform>();
-            _kit.SetParent(_transform, false);
-            _kit.sizeDelta = Vector2.zero;
+            _kit = CreateRoot("Kit", _transform);
 
-            var stage = CreateImage("Stage", ART_PATH + "Stage");
+            var stage = CreateImage("Stage", ART_PATH + "Stage", _kit);
             stage.rectTransform.sizeDelta = StageRect.size;
             stage.rectTransform.anchoredPosition = StageRect.center;
 
             foreach (var piece in _pieces)
             {
+                var root = CreateRoot(piece.Pad.ToString(), _kit);
+                piece.Root = root.gameObject;
                 bool hasOwnArt = piece.Pad is FourLaneDrumPad.Kick or FourLaneDrumPad.YellowCymbal;
-                CreatePieceImage((hasOwnArt ? ART_PATH : KIT_ART_PATH) + piece.Art, piece.Position);
+                CreatePieceImage((hasOwnArt ? ART_PATH : KIT_ART_PATH) + piece.Art, piece.Position, root);
                 if (piece.TintArt is not null)
                 {
-                    piece.Tint = CreatePieceImage(KIT_ART_PATH + piece.TintArt, piece.Position);
+                    piece.Tint = CreatePieceImage(KIT_ART_PATH + piece.TintArt, piece.Position, root);
                 }
 
-                if (piece.Pad == FourLaneDrumPad.Kick)
+                if (piece.Pad == FourLaneDrumPad.YellowCymbal)
                 {
-                    _beater = CreateImage("Beater", ART_PATH + "Beater").rectTransform;
-                }
-                else if (piece.Pad == FourLaneDrumPad.YellowCymbal)
-                {
-                    _hiHat = CreatePieceImage(ART_PATH + "HiHatTop", piece.Position).rectTransform;
-                    piece.Tint = CreatePieceImage(KIT_ART_PATH + "HiHatTint", Vector2.zero);
-                    piece.Tint.rectTransform.SetParent(_hiHat, false);
+                    _hiHat = CreatePieceImage(ART_PATH + "HiHatTop", piece.Position, root).rectTransform;
+                    piece.Tint = CreatePieceImage(KIT_ART_PATH + "HiHatTint", Vector2.zero, _hiHat);
                     piece.Tint.rectTransform.anchorMin = piece.Tint.rectTransform.anchorMax = _hiHat.pivot;
                 }
 
-                piece.Glow = CreateImage("Glow", ART_PATH + "Glow");
+                piece.Glow = CreateImage("Glow", ART_PATH + "Glow", root);
                 piece.Glow.rectTransform.anchoredPosition = piece.Position;
                 piece.Glow.rectTransform.sizeDelta = new Vector2(1f, GLOW_FLATNESS) * (piece.Radius * 2f * GLOW_SIZE);
+
+                if (piece.Pad == FourLaneDrumPad.Kick)
+                {
+                    _beater = CreateImage("Beater", ART_PATH + "Beater", root).rectTransform;
+                }
             }
 
-            _leftShadow = CreateImage("Left Shadow", ART_PATH + "StickShadow").rectTransform;
-            _rightShadow = CreateImage("Right Shadow", ART_PATH + "StickShadow").rectTransform;
-            _leftStick = CreateImage("Left Stick", ART_PATH + "StickLeft").rectTransform;
-            _rightStick = CreateImage("Right Stick", ART_PATH + "StickRight").rectTransform;
+            _leftShadow = CreateImage("Left Shadow", ART_PATH + "StickShadow", _kit).rectTransform;
+            _rightShadow = CreateImage("Right Shadow", ART_PATH + "StickShadow", _kit).rectTransform;
+            _leftStick = CreateImage("Left Stick", ART_PATH + "StickLeft", _kit).rectTransform;
+            _rightStick = CreateImage("Right Stick", ART_PATH + "StickRight", _kit).rectTransform;
         }
 
         public void SetColors(FourLaneDrumsColors colors)
@@ -173,12 +185,13 @@ namespace YARG.Menu.DrumLessons
         /// </summary>
         public void SetExercise(DrumExercise exercise)
         {
-            var used = new HashSet<FourLaneDrumPad>(exercise.Strokes.Select(i => i.Pad))
+            _renderedTime = null;
+            _used = new HashSet<FourLaneDrumPad>(exercise.Strokes.Select(i => i.Pad))
             {
                 // A hand that isn't needed waits there
                 FourLaneDrumPad.RedDrum,
             };
-            var pieces = _pieces.Where(i => used.Contains(i.Pad)).ToList();
+            var pieces = _pieces.Where(i => _used.Contains(i.Pad)).ToList();
             _shown = Rect.MinMaxRect(
                 pieces.Min(i => i.Position.x - i.Radius) - MARGIN_SIDE,
                 pieces.Min(i => i.Position.y - i.Radius) - MARGIN_BOTTOM,
@@ -189,12 +202,25 @@ namespace YARG.Menu.DrumLessons
         public void SetTempo(DrumExercise exercise, int tempo)
         {
             _animation = new DrumStickAnimation(exercise, tempo);
+            _renderedTime = null;
         }
 
         /// <param name="time">In seconds from the start of the exercise.</param>
         public void Render(double time)
         {
-            FitKit();
+            var size = _transform.rect.size;
+            if (size.x <= 0f || size.y <= 0f || (time == _renderedTime && size == _renderedSize))
+            {
+                return;
+            }
+
+            if (size != _renderedSize || _renderedTime is null)
+            {
+                FitKit(size);
+            }
+
+            _renderedTime = time;
+            _renderedSize = size;
 
             MoveStick(DrumHand.Left, _leftStick, _leftShadow, time);
             MoveStick(DrumHand.Right, _rightStick, _rightShadow, time);
@@ -210,7 +236,7 @@ namespace YARG.Menu.DrumLessons
                 {
                     DrumHand.Right => RightColor,
                     DrumHand.Left  => LeftColor,
-                    _              => Color.white,
+                    _              => FootColor,
                 };
                 color.a = flash * GLOW_ALPHA;
                 piece.Glow.color = color;
@@ -225,25 +251,19 @@ namespace YARG.Menu.DrumLessons
         private void MoveStick(DrumHand hand, RectTransform stick, RectTransform shadow, double time)
         {
             var pose = _animation.GetStick(hand, time);
-            Stretch(stick, Project(pose.Butt), Project(pose.Tip), STICK_WIDTH);
+            Stretch(stick, Project(pose.Butt), Project(pose.Tip), _stickWidth);
 
             var tip = new System.Numerics.Vector3(pose.Tip.X, pose.Tip.Y, pose.PadHeight);
             var butt = new System.Numerics.Vector3(pose.Butt.X, pose.Butt.Y, pose.PadHeight);
             var length = (butt - tip) * SHADOW_LENGTH;
-            Stretch(shadow, Project(tip + length), Project(tip - length * SHADOW_EDGE), SHADOW_WIDTH);
+            Stretch(shadow, Project(tip + length), Project(tip - length * SHADOW_EDGE), _stickWidth * SHADOW_WIDTH);
         }
 
         /// <summary>
         /// Zooms in on the part of the kit that is played.
         /// </summary>
-        private void FitKit()
+        private void FitKit(Vector2 size)
         {
-            var size = _transform.rect.size;
-            if (size.x <= 0f || size.y <= 0f)
-            {
-                return;
-            }
-
             float width = Mathf.Max(MIN_WIDTH, _shown.width, _shown.height * size.x / size.y);
             // Never past the edges of the stage
             width = Mathf.Min(width, StageRect.width, StageRect.height * size.x / size.y);
@@ -255,11 +275,20 @@ namespace YARG.Menu.DrumLessons
             float scale = size.x / width;
             _kit.localScale = new Vector3(scale, scale, 1f);
             _kit.anchoredPosition = -center * scale;
+            _stickWidth = Mathf.Max(STICK_WIDTH, MIN_SHOWN_STICK_WIDTH / scale);
+
+            // Pieces that aren't played and would be cut off only distract
+            foreach (var piece in _pieces)
+            {
+                var distance = piece.Position - center;
+                bool fits = Mathf.Abs(distance.x) + piece.Radius <= half.x && Mathf.Abs(distance.y) + piece.Radius <= half.y;
+                piece.Root.SetActive(fits || _used.Contains(piece.Pad));
+            }
         }
 
-        private Image CreatePieceImage(string art, Vector2 position)
+        private static Image CreatePieceImage(string art, Vector2 position, Transform parent)
         {
-            var image = CreateImage(art, art);
+            var image = CreateImage(art, art, parent);
             var sprite = image.sprite;
             // The pivot is the middle of the playing surface
             image.rectTransform.pivot = sprite.pivot / sprite.rect.size;
@@ -268,11 +297,21 @@ namespace YARG.Menu.DrumLessons
             return image;
         }
 
-        private Image CreateImage(string name, string art)
+        /// <summary>
+        /// Creates an object without a size, so that what is in it is placed from its middle.
+        /// </summary>
+        private static RectTransform CreateRoot(string name, Transform parent)
         {
-            var gameObject = new GameObject(name, typeof(RectTransform)) { layer = _kit.gameObject.layer };
-            gameObject.transform.SetParent(_kit, false);
-            var image = gameObject.AddComponent<Image>();
+            var gameObject = new GameObject(name, typeof(RectTransform)) { layer = parent.gameObject.layer };
+            gameObject.transform.SetParent(parent, false);
+            var rectTransform = (RectTransform) gameObject.transform;
+            rectTransform.sizeDelta = Vector2.zero;
+            return rectTransform;
+        }
+
+        private static Image CreateImage(string name, string art, Transform parent)
+        {
+            var image = CreateRoot(name, parent).gameObject.AddComponent<Image>();
             image.sprite = Resources.Load<Sprite>(art);
             image.raycastTarget = false;
             return image;

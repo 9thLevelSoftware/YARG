@@ -184,6 +184,7 @@ namespace YARG.Menu.DrumLessons
 
             StopAudio();
             _state = State.Idle;
+            SetLabels(State.Idle);
             _player?.DeviceInfo?.UnsubscribeFromGameplayInputs(OnInput);
             _player = null;
             _progress = null;
