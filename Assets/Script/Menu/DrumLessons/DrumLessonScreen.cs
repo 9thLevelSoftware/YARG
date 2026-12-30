@@ -84,6 +84,7 @@ namespace YARG.Menu.DrumLessons
         private readonly Dictionary<DrumLessonUnit, TextMeshProUGUI> _unitLabels = new();
         private readonly List<Image> _dots = new();
         private readonly Dictionary<(uint Tick, FourLaneDrumPad Pad), Image> _noteDots = new();
+        private readonly Dictionary<(uint Tick, FourLaneDrumPad Pad), Color> _noteColors = new();
         private readonly int[] _roundRobin = new int[(int) DrumsAction.Kick + 1];
 
         private RectTransform _viewport;
@@ -536,9 +537,20 @@ namespace YARG.Menu.DrumLessons
                     DrumHitJudgement.Late  => LateColor,
                     _                      => OnTimeColor,
                 };
+                var note = (hitTick, _exercise.IsForAnyPad ? FourLaneDrumPad.RedDrum : pad);
+                SetDot(note, time - _exercise.GetTime(hitTick, _tempo), color);
+
+                // Notes at the same time share a mark, which shows the worst of them
+                _noteColors[note] = color;
+                foreach (var (other, otherColor) in _noteColors)
+                {
+                    if (other.Tick == hitTick && otherColor != OnTimeColor)
+                    {
+                        color = otherColor;
+                    }
+                }
+
                 _sheet.SetMark(hitTick, color);
-                SetDot((hitTick, _exercise.IsForAnyPad ? FourLaneDrumPad.RedDrum : pad),
-                    time - _exercise.GetTime(hitTick, _tempo), color);
             }
         }
 
@@ -602,7 +614,9 @@ namespace YARG.Menu.DrumLessons
             SetLabels(State.Idle);
 
             var result = _grader.GetResult();
-            string advice = Localize.Key(LOCALIZATION_KEY, "Advice", result.Advice);
+            string advice = result is { Advice: DrumLessonAdvice.WeakPad, WeakestPad: { } weakPad }
+                ? Localize.KeyFormat((LOCALIZATION_KEY, "Advice", result.Advice), Localize.Key(LOCALIZATION_KEY, "Pad", weakPad))
+                : Localize.Key(LOCALIZATION_KEY, "Advice", result.Advice);
             if (result.Advice == DrumLessonAdvice.NothingPlayed)
             {
                 _headline.text = Localize.Key(LOCALIZATION_KEY, "NothingPlayed");
@@ -677,6 +691,7 @@ namespace YARG.Menu.DrumLessons
         {
             _dotCount = 0;
             _noteDots.Clear();
+            _noteColors.Clear();
             foreach (var dot in _dots)
             {
                 dot.gameObject.SetActive(false);
@@ -697,12 +712,12 @@ namespace YARG.Menu.DrumLessons
 
             _text = CreateText("Text", transform, string.Empty, 22f);
             _text.alignment = TextAlignmentOptions.TopLeft;
-            SetAnchors(_text.rectTransform, new(LEFT, 0.765f), new(RIGHT, 0.915f));
+            SetAnchors(_text.rectTransform, new(LEFT, 0.815f), new(RIGHT, 0.915f));
 
             _sheet = DrumSheetView.Create(transform, Font);
-            SetAnchors((RectTransform) _sheet.transform, new(LEFT, 0.335f), new(0.68f, 0.75f));
+            SetAnchors((RectTransform) _sheet.transform, new(LEFT, 0.335f), new(0.7f, 0.8f));
             _kit = DrumKitView.Create(transform);
-            SetAnchors((RectTransform) _kit.transform, new(0.69f, 0.335f), new(RIGHT, 0.75f));
+            SetAnchors((RectTransform) _kit.transform, new(0.71f, 0.335f), new(RIGHT, 0.8f));
 
             var strip = CreateImage("Timing", transform, StripColor);
             strip.raycastTarget = false;

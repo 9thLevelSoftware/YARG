@@ -1556,7 +1556,7 @@
             "NoDrums": "No drums are connected",
             "NoDrumsHint": "You can read and listen to every lesson. To play them, add a profile for your drums in the Profiles menu, and connect your kit to it.",
             "PlayHint": "Wait for the count-in, then start on the 1.",
-            "Legend": "Marks below the notes: green is on time, blue is early, orange is late, red is missed.",
+            "Legend": "Green is on time, blue early, orange late, and red missed.",
             "ListenHint": "Follow the notes while you listen. The yellow stick is in the right hand, and the purple one in the left. The higher a stick rises, the louder the next note.",
             "NothingPlayed": "No hits arrived",
             "Passed": {
@@ -1584,6 +1584,7 @@
                 "AlwaysEarly": "Good and even, but mostly ahead of the click. That can be the delay of your setup: try the calibration in the settings.",
                 "AlwaysLate": "Good and even, but mostly behind the click. That can be the delay of your setup: try the calibration in the settings.",
                 "Loose": "Good! It's even enough to go on, but many hits still land a little before or after the click. Listen for the click to disappear under your note.",
+                "WeakPad": "Good! Only the {0} still needs work. Play the next round listening to nothing but that one.",
                 "None": "Even and in time."
             },
             "Stats": {
