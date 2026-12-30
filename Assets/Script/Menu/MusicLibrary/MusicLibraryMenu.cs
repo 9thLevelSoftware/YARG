@@ -14,6 +14,7 @@ using YARG.Core.Song;
 using YARG.Helpers;
 using YARG.Helpers.Extensions;
 using YARG.Localization;
+using YARG.Menu.DrumChartEditing;
 using YARG.Menu.Filters;
 using YARG.Menu.ListMenu;
 using YARG.Menu.Navigation;
@@ -142,6 +143,9 @@ namespace YARG.Menu.MusicLibrary
         protected Sidebar _sidebar;
         [SerializeField]
         private MusicLibraryPopupMenu _popupMenu;
+
+        private DrumChartEditor _drumChartEditor;
+        private bool _hidSidebarForEditor;
         [SerializeField]
         private LayoutElement _helpBarSpacer;
 
@@ -1023,6 +1027,9 @@ namespace YARG.Menu.MusicLibrary
             if (_popupMenu != null && _popupMenu.gameObject.activeSelf)
                 return true;
 
+            if (_drumChartEditor != null && _drumChartEditor.gameObject.activeSelf)
+                return true;
+
             if (DialogManager.Instance != null && DialogManager.Instance.IsDialogShowing)
                 return true;
 
@@ -1054,6 +1061,24 @@ namespace YARG.Menu.MusicLibrary
 
             _needsNavigationSchemeRefresh = false;
             SetNavigationScheme();
+        }
+
+        public void OpenDrumChartEditor(SongEntry song)
+        {
+            StopPreview();
+            if (_drumChartEditor == null)
+            {
+                _drumChartEditor = DrumChartEditor.Create(transform, GetComponentInChildren<TextMeshProUGUI>(true).font);
+            }
+
+            _drumChartEditor.Open(song);
+            if (_drumChartEditor.gameObject.activeSelf)
+            {
+                // The sidebar would still take the pointer around the editor's edges
+                SetSidebarDifficultiesVisible(false);
+                _sidebar.gameObject.SetActive(false);
+                _hidSidebarForEditor = true;
+            }
         }
 
         private void ClearPreview()
@@ -1090,6 +1115,14 @@ namespace YARG.Menu.MusicLibrary
 
         protected void Update()
         {
+            if (_hidSidebarForEditor && !_drumChartEditor.gameObject.activeSelf)
+            {
+                _hidSidebarForEditor = false;
+                _sidebar.gameObject.SetActive(true);
+                SetSidebarDifficultiesVisible(true);
+                _sidebar.UpdateSidebar(true);
+            }
+
             if (_needsNavigationSchemeRefresh && !IsNavigationSchemeBlocked())
             {
                 _needsNavigationSchemeRefresh = false;

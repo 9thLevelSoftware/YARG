@@ -28,7 +28,7 @@ namespace YARG.Menu.MusicLibrary
             "RandomSong", "BackToTop", "ScanSongs", "SortBy", "GoToSection", "StartTheSet", "Filters", "PlayShow",
             "AddToFavorites", "AddToSetlist", "AddToPlaylist", "AddPlaylistToSetlist",
             "SaveSetlistToPlaylist", "RemoveFromFavorites", "RemoveFromSetlist", "RemoveFromPlaylist",
-            "CreateNewPlaylist", "RenamePlaylist", "DeleteSetlist", "DeletePlaylist", "CollapseAll", "ExpandAll",
+            "EditDrumChart", "CreateNewPlaylist", "RenamePlaylist", "DeleteSetlist", "DeletePlaylist", "CollapseAll", "ExpandAll",
             "ViewSongFolder", "CopySongChecksum"
         };
 
@@ -358,6 +358,17 @@ namespace YARG.Menu.MusicLibrary
                 !createdPlaylistSelectHoldActions)
             {
                 CreateHoldActionItems();
+            }
+
+            if (viewType is SongViewType editableSong &&
+                (editableSong.SongEntry.HasInstrument(Instrument.ProDrums) ||
+                editableSong.SongEntry.HasInstrument(Instrument.FourLaneDrums)))
+            {
+                CreateItem("EditDrumChart", () =>
+                {
+                    Close();
+                    _musicLibrary.OpenDrumChartEditor(editableSong.SongEntry);
+                });
             }
 
             // Only show these options if we are selecting a song

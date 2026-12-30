@@ -31,6 +31,7 @@ using YARG.Replays;
 using YARG.Scores;
 using YARG.Settings;
 using YARG.Settings.Types;
+using YARG.Song;
 using YARG.Venue.Characters;
 using YARG.Venue.VenueCamera;
 
@@ -982,6 +983,7 @@ namespace YARG.Gameplay
                 return null;
             }
 
+            DrumChartEditContainer.SaveForReplay(replayInfo, _drumChartEdits);
             ReplayContainer.AddEntry(replayInfo);
             _isReplaySaved = true;
             return replayInfo;

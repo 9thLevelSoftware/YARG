@@ -355,6 +355,8 @@ namespace YARG.Gameplay
             return true;
         }
 
+        private DrumChartEdits _drumChartEdits;
+
         private void LoadChart()
         {
             try
@@ -362,6 +364,12 @@ namespace YARG.Gameplay
                 Chart = Song.LoadChart();
                 if (Chart != null)
                 {
+                    // A replay only lines up with the chart it was played on
+                    _drumChartEdits = ReplayInfo != null
+                        ? DrumChartEditContainer.LoadForReplay(ReplayInfo)
+                        : DrumChartEditContainer.Load(Song);
+                    _drumChartEdits?.ApplyTo(Chart);
+
                     if (_censorshipEnabled)
                     {
                         Chart.ApplyCensorship();
