@@ -18,3 +18,4 @@ ProjectSettings/**/* eol=lf
 
 # Forks can't add to upstream's LFS storage, so these small images are stored normally
 Assets/Resources/DrumKitBuilder/*.png -filter -diff -merge -text
+Assets/Resources/DrumLessons/*.png -filter -diff -merge -text
