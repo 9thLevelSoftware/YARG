@@ -288,9 +288,11 @@ namespace YARG.Gameplay.Player
         /// </summary>
         public List<DrumPhrase> FindPhrases(SongChart chart)
         {
-            return Player.Profile.CurrentInstrument is Instrument.ProDrums or Instrument.FourLaneDrums
-                ? DrumPhraseFinder.Find(GetNotes(chart), chart.SyncTrack)
-                : new List<DrumPhrase>();
+            // Without Pro Drums, cymbals can't be told apart from toms, so four-lane drums use its notes too
+            return Player.Profile.CurrentInstrument is Instrument.ProDrums or Instrument.FourLaneDrums &&
+                chart.ProDrums.TryGetDifficulty(Player.Profile.CurrentDifficulty, out var notes)
+                    ? DrumPhraseFinder.Find(notes, chart.SyncTrack)
+                    : new List<DrumPhrase>();
         }
 
         protected override DrumsEngine CreateEngine()
