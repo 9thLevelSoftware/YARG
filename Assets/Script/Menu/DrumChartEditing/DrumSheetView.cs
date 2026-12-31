@@ -18,12 +18,23 @@ namespace YARG.Menu.DrumChartEditing
         private const float MIN_SPACE = 8f;
         private const float MAX_SPACE = 24f;
 
+        // With a sticking, the music is made as large as it can be with this many lines on the page, so that the player
+        // sees what comes next
+        private const int FITTED_SYSTEMS = 2;
+        private const float MIN_STRETCH = 0.75f;
+        private const float MIN_FITTED_SPACE = 10f;
+        private const float MAX_FITTED_SPACE = 19f;
+
         // In staff spaces
         private const float MARGIN = 1.5f;
         private const float HALF_HEAD = 0.59f;
         private const float LINE_THICKNESS = 0.12f;
         private const float CLICK_WIDTH = 0.9f;
         private const float CLICK_HEIGHT = 0.4f;
+        private const float LETTER_SIZE = 2f;
+        private const float GRACE_LETTER_SIZE = 1.4f;
+        private const float MARK_WIDTH = 1.1f;
+        private const float MARK_HEIGHT = 0.45f;
 
         private static readonly Color PaperColor = new(0.96f, 0.95f, 0.91f, 1f);
         private static readonly Color InkColor = new(0.08f, 0.08f, 0.1f, 1f);
@@ -31,6 +42,9 @@ namespace YARG.Menu.DrumChartEditing
         private static readonly Color CursorColor = new(1f, 0.2f, 0.2f, 0.7f);
 
         private readonly List<TextMeshProUGUI> _numbers = new();
+        private readonly List<TextMeshProUGUI> _letters = new();
+        private readonly List<Image> _markViews = new();
+        private readonly Dictionary<uint, Color> _marks = new();
 
         private RectTransform _transform;
         private DrumSheetBars _bars;
@@ -39,16 +53,21 @@ namespace YARG.Menu.DrumChartEditing
         private TMP_FontAsset _textFont;
 
         private IReadOnlyList<DrumNotationMeasure> _measures;
+        private IReadOnlyDictionary<uint, DrumStroke> _stickings;
         private uint _resolution;
         private DrumNotationLayout _layout;
         private Vector2 _size;
         private int _firstSystem;
         private float _zoom = DEFAULT_SPACE;
         private float _scale;
+        private bool _areMarksChanged;
         // The size of a staff space on the page. A whole number of pixels, so that staff lines are evenly spaced.
         private float _space = DEFAULT_SPACE;
 
         private float SystemHeight => _layout.Height * _space;
+        // One more than fits, to show that the music goes on. Not with a sticking, since its page turns earlier instead.
+        private int ShownSystems =>
+            Math.Min(SystemsPerPage + (_stickings is null ? 1 : 0), _layout.Systems.Count - _firstSystem);
         private int SystemsPerPage => Mathf.Max(1, (int) (_transform.rect.height / SystemHeight));
 
         public DrumChartEditorSurface Surface { get; private set; }
@@ -85,11 +104,33 @@ namespace YARG.Menu.DrumChartEditing
             _cursor.anchorMin = _cursor.anchorMax = Vector2.zero;
         }
 
-        public void SetChart(InstrumentDifficulty<DrumNote> chart, SyncTrack syncTrack, uint songEnd)
+        /// <param name="stickings">Which hands to write below the notes. Null to not leave room for them.</param>
+        public void SetChart(InstrumentDifficulty<DrumNote> chart, SyncTrack syncTrack, uint songEnd,
+            IReadOnlyDictionary<uint, DrumStroke> stickings = null)
         {
+            _stickings = stickings;
+            _marks.Clear();
             _measures = DrumNotation.Create(chart, syncTrack, songEnd);
             _resolution = syncTrack.Resolution;
             _layout = null;
+        }
+
+        /// <summary>
+        /// Puts a colored mark below the notes at a tick. Needs a chart with stickings.
+        /// </summary>
+        public void SetMark(uint tick, Color color)
+        {
+            if (!_marks.TryGetValue(tick, out var previous) || previous != color)
+            {
+                _marks[tick] = color;
+                _areMarksChanged = true;
+            }
+        }
+
+        public void ClearMarks()
+        {
+            _marks.Clear();
+            _areMarksChanged = true;
         }
 
         public void Zoom(float factor)
@@ -110,12 +151,27 @@ namespace YARG.Menu.DrumChartEditing
             {
                 _size = size;
                 _scale = scale;
-                _space = Mathf.Max(1f, Mathf.Round(_zoom * scale)) / scale;
-                _layout = DrumNotationLayout.Create(_measures, _resolution, Mathf.Max(1f, size.x / _space - MARGIN * 2));
+                if (_stickings is null)
+                {
+                    CreateLayout(_zoom);
+                }
+                else
+                {
+                    float space = MAX_FITTED_SPACE;
+                    do
+                    {
+                        CreateLayout(space);
+                        space--;
+                    } while (space >= MIN_FITTED_SPACE && (_layout.Stretch < MIN_STRETCH ||
+                        SystemsPerPage < Math.Min(FITTED_SYSTEMS, _layout.Systems.Count)));
+                }
             }
 
             int current = _layout.FindSystem(tick);
-            if (current < _firstSystem || current >= _firstSystem + SystemsPerPage)
+            // The player has to see what comes next, so with a sticking the last line of a page becomes the first
+            bool needsNextLine = _stickings is not null && SystemsPerPage > 1 && current > _firstSystem &&
+                current == _firstSystem + SystemsPerPage - 1 && current < _layout.Systems.Count - 1;
+            if (current < _firstSystem || current >= _firstSystem + SystemsPerPage || needsNextLine)
             {
                 _firstSystem = current;
                 isChanged = true;
@@ -126,10 +182,28 @@ namespace YARG.Menu.DrumChartEditing
                 RenderPage();
             }
 
+            if (isChanged || _areMarksChanged)
+            {
+                _areMarksChanged = false;
+                RenderMarks();
+            }
+
             var system = _layout.Systems[current];
             float bottom = GetStaffY(current);
             _cursor.anchoredPosition = new Vector2(GetPageX(system.GetX(tick) + HALF_HEAD), bottom + 2.5f * _space);
             _cursor.sizeDelta = new Vector2(3f, 12f * _space);
+        }
+
+        private void CreateLayout(float space)
+        {
+            _space = Mathf.Max(1f, Mathf.Round(space * _scale)) / _scale;
+            _layout = DrumNotationLayout.Create(_measures, _resolution,
+                Mathf.Max(1f, _size.x / _space - MARGIN * 2), _stickings);
+        }
+
+        public void ShowCursor(bool isShown)
+        {
+            _cursor.gameObject.SetActive(isShown);
         }
 
         /// <summary>
@@ -232,8 +306,8 @@ namespace YARG.Menu.DrumChartEditing
             // Music fonts are made so that their size is four staff spaces
             _glyphs.Clear(_space * 4f);
 
-            // One more than fits, to show that the music goes on
-            int count = Math.Min(SystemsPerPage + 1, _layout.Systems.Count - _firstSystem);
+            int count = ShownSystems;
+            int letterCount = 0;
             for (int i = 0; i < count; i++)
             {
                 int index = _firstSystem + i;
@@ -251,9 +325,25 @@ namespace YARG.Menu.DrumChartEditing
                         glyph.IsApproximate ? ApproximateColor : InkColor);
                 }
 
+                foreach (var letter in system.Letters)
+                {
+                    if (letterCount == _letters.Count)
+                    {
+                        _letters.Add(CreateLabel("Letter", TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f)));
+                    }
+
+                    var label = _letters[letterCount++];
+                    string hand = letter.Hand == DrumHand.Right ? "R" : "L";
+                    label.gameObject.SetActive(true);
+                    label.text = hand;
+                    label.fontStyle = FontStyles.Bold;
+                    label.fontSize = _space * (letter.IsGrace ? GRACE_LETTER_SIZE : LETTER_SIZE);
+                    label.rectTransform.anchoredPosition = new Vector2(GetPageX(letter.X), bottom + _layout.LetterY * _space);
+                }
+
                 if (i == _numbers.Count)
                 {
-                    _numbers.Add(CreateNumber());
+                    _numbers.Add(CreateLabel("Measure", TextAlignmentOptions.BottomLeft, Vector2.zero));
                 }
 
                 _numbers[i].gameObject.SetActive(true);
@@ -266,6 +356,47 @@ namespace YARG.Menu.DrumChartEditing
             {
                 _numbers[i].gameObject.SetActive(false);
             }
+
+            for (int i = letterCount; i < _letters.Count; i++)
+            {
+                _letters[i].gameObject.SetActive(false);
+            }
+        }
+
+        private void RenderMarks()
+        {
+            int count = 0;
+            for (int i = _firstSystem; i < _firstSystem + ShownSystems; i++)
+            {
+                var system = _layout.Systems[i];
+                foreach (var (tick, color) in _marks)
+                {
+                    if (tick < system.Tick || tick >= system.TickEnd)
+                    {
+                        continue;
+                    }
+
+                    if (count == _markViews.Count)
+                    {
+                        var created = CreateObject<Image>("Mark", transform);
+                        created.raycastTarget = false;
+                        created.rectTransform.anchorMin = created.rectTransform.anchorMax = Vector2.zero;
+                        _markViews.Add(created);
+                    }
+
+                    var mark = _markViews[count++];
+                    mark.gameObject.SetActive(true);
+                    mark.color = color;
+                    mark.rectTransform.sizeDelta = new Vector2(MARK_WIDTH, MARK_HEIGHT) * _space;
+                    mark.rectTransform.anchoredPosition =
+                        new Vector2(GetPageX(system.GetX(tick) + HALF_HEAD), GetStaffY(i) + _layout.MarkY * _space);
+                }
+            }
+
+            for (int i = count; i < _markViews.Count; i++)
+            {
+                _markViews[i].gameObject.SetActive(false);
+            }
         }
 
         private float GetPageX(float staffX) => (staffX + MARGIN) * _space;
@@ -277,17 +408,18 @@ namespace YARG.Menu.DrumChartEditing
             return _transform.rect.height - (system - _firstSystem) * SystemHeight - _layout.Top * _space;
         }
 
-        private TextMeshProUGUI CreateNumber()
+        private TextMeshProUGUI CreateLabel(string name, TextAlignmentOptions alignment, Vector2 pivot)
         {
-            var number = CreateObject<TextMeshProUGUI>("Measure", transform);
-            number.font = _textFont;
-            number.color = InkColor;
-            number.raycastTarget = false;
-            number.alignment = TextAlignmentOptions.BottomLeft;
-            number.textWrappingMode = TextWrappingModes.NoWrap;
-            number.rectTransform.anchorMin = number.rectTransform.anchorMax = number.rectTransform.pivot = Vector2.zero;
-            number.rectTransform.sizeDelta = new Vector2(100f, 30f);
-            return number;
+            var label = CreateObject<TextMeshProUGUI>(name, transform);
+            label.font = _textFont;
+            label.color = InkColor;
+            label.raycastTarget = false;
+            label.alignment = alignment;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.rectTransform.anchorMin = label.rectTransform.anchorMax = Vector2.zero;
+            label.rectTransform.pivot = pivot;
+            label.rectTransform.sizeDelta = new Vector2(100f, 30f);
+            return label;
         }
 
         private static T CreateObject<T>(string name, Transform parent) where T : Graphic

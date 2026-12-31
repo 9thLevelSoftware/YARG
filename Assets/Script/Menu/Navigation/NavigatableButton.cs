@@ -26,6 +26,15 @@ namespace YARG.Menu.Navigation
             _onClick.RemoveAllListeners();
         }
 
+        /// <summary>
+        /// Also removes what the prefab does on a click, unlike <see cref="SetOnClickEvent"/>.
+        /// </summary>
+        public void ReplaceOnClickEvent(UnityAction a)
+        {
+            _onClick = new Button.ButtonClickedEvent();
+            _onClick.AddListener(a);
+        }
+
         public void SetOnClickEvent(UnityAction a)
         {
             _onClick.RemoveAllListeners();

@@ -31,7 +31,7 @@ namespace YARG.Menu.DrumChartEditing
     /// The interface is built in code, on top of the music library, so that the library's prefab stays the same as
     /// upstream's.
     /// </remarks>
-    public class DrumChartEditor : MonoBehaviour, IScrollHandler
+    public class DrumChartEditor : DrumOverlay, IScrollHandler
     {
         private enum Brush
         {
@@ -51,12 +51,6 @@ namespace YARG.Menu.DrumChartEditing
         }
 
         private const string LOCALIZATION_KEY = "Menu.DrumChartEditor";
-
-        // The menu's button bar covers the bottom of the content area
-        private const float BOTTOM_BAR_HEIGHT = 108f;
-
-        // Above the canvases of the music library, which go up to 106, and below dialogs and toasts
-        private const int SORTING_ORDER = 107;
 
         // How far up the grid the current position is, so that some of what was just played stays visible
         private const float PLAYHEAD = 0.15f;
@@ -80,11 +74,7 @@ namespace YARG.Menu.DrumChartEditing
 
         private const int MAX_UNDO = 100;
 
-        private static readonly Color PanelColor = new(0.07f, 0.08f, 0.13f, 1f);
         private static readonly Color GridColor = new(0.03f, 0.035f, 0.06f, 1f);
-        private static readonly Color ButtonColor = new(0.2f, 0.24f, 0.36f, 1f);
-        private static readonly Color SelectedColor = new(0.85f, 0.55f, 0.1f, 1f);
-        private static readonly Color ConfirmColor = new(0.09f, 0.55f, 0.42f, 1f);
         private static readonly Color MeasureColor = new(1f, 1f, 1f, 0.6f);
         private static readonly Color BeatColor = new(1f, 1f, 1f, 0.25f);
         private static readonly Color SnapColor = new(1f, 1f, 1f, 0.08f);
@@ -117,7 +107,6 @@ namespace YARG.Menu.DrumChartEditing
         private readonly List<Image> _lineViews = new();
         private readonly List<string> _undo = new();
 
-        private TMP_FontAsset _font;
         private GameObject _laneView;
         private DrumSheetView _sheet;
         private RectTransform _grid;
@@ -176,21 +165,7 @@ namespace YARG.Menu.DrumChartEditing
 
         public static DrumChartEditor Create(Transform parent, TMP_FontAsset font)
         {
-            var panel = CreateImage("Drum Chart Editor", parent, PanelColor);
-            SetAnchors(panel.rectTransform, Vector2.zero, Vector2.one);
-            panel.rectTransform.offsetMin = new Vector2(0f, BOTTOM_BAR_HEIGHT);
-
-            // The parent may arrange its children, which must not affect an overlay
-            panel.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-
-            var canvas = panel.gameObject.AddComponent<Canvas>();
-            canvas.overrideSorting = true;
-            canvas.sortingOrder = SORTING_ORDER;
-            panel.gameObject.AddComponent<GraphicRaycaster>();
-
-            panel.gameObject.SetActive(false);
-            var editor = panel.gameObject.AddComponent<DrumChartEditor>();
-            editor._font = font;
+            var editor = Create<DrumChartEditor>("Drum Chart Editor", parent, font);
             editor.Build();
             return editor;
         }
@@ -212,13 +187,7 @@ namespace YARG.Menu.DrumChartEditing
 
             _title.text = $"{song.Name} - {song.Artist}";
             _position.text = Localize.Key(LOCALIZATION_KEY, "Loading");
-            transform.SetAsLastSibling();
-            gameObject.SetActive(true);
-
-            // Unity ignores this on a canvas that isn't active in a scene yet
-            var canvas = GetComponent<Canvas>();
-            canvas.overrideSorting = true;
-            canvas.sortingOrder = SORTING_ORDER;
+            Show();
 
             _navigationScheme = new NavigationScheme(new()
             {
@@ -1027,7 +996,7 @@ namespace YARG.Menu.DrumChartEditing
             _box.anchorMin = _box.anchorMax = _box.pivot = Vector2.zero;
             _box.gameObject.SetActive(false);
 
-            _sheet = DrumSheetView.Create(transform, _font);
+            _sheet = DrumSheetView.Create(transform, Font);
             SetAnchors((RectTransform) _sheet.transform, new(0.02f, 0.02f), new(0.63f, 0.88f));
             _sheet.Surface.Clicked = OnSheetClicked;
             _sheet.Surface.Dragging = (start, end) => ShowBox((RectTransform) _sheet.transform, start, end);
@@ -1115,66 +1084,6 @@ namespace YARG.Menu.DrumChartEditing
             }
 
             static TextMeshProUGUI GetLabel(Button button) => button.GetComponentInChildren<TextMeshProUGUI>(true);
-        }
-
-        private static void SetInteractable(Button button, bool interactable)
-        {
-            button.interactable = interactable;
-            button.GetComponentInChildren<TextMeshProUGUI>().alpha = interactable ? 1f : 0.3f;
-        }
-
-        private static RectTransform CreateObject(string name, Transform parent)
-        {
-            var rectTransform = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-            rectTransform.gameObject.layer = parent.gameObject.layer;
-            rectTransform.SetParent(parent, false);
-            return rectTransform;
-        }
-
-        private static Image CreateImage(string name, Transform parent, Color color)
-        {
-            var image = CreateObject(name, parent).gameObject.AddComponent<Image>();
-            image.color = color;
-            return image;
-        }
-
-        private TextMeshProUGUI CreateText(string name, Transform parent, string text, float maxSize)
-        {
-            var label = CreateObject(name, parent).gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = _font;
-            label.text = text;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 12f;
-            label.fontSizeMax = maxSize;
-            label.alignment = TextAlignmentOptions.Center;
-            label.raycastTarget = false;
-            return label;
-        }
-
-        private Button CreateButton(string name, Transform parent, string text, Color color, Action onClick)
-        {
-            var image = CreateImage(name, parent, color);
-            var button = image.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            // Otherwise the space bar would also press the button that was clicked last
-            button.navigation = new UnityEngine.UI.Navigation { mode = UnityEngine.UI.Navigation.Mode.None };
-            button.onClick.AddListener(() =>
-            {
-                EventSystem.current.SetSelectedGameObject(null);
-                onClick();
-            });
-
-            var label = CreateText("Label", image.transform, text, 26f);
-            SetAnchors(label.rectTransform, new(0.06f, 0.1f), new(0.94f, 0.9f));
-            return button;
-        }
-
-        private static void SetAnchors(RectTransform rectTransform, Vector2 min, Vector2 max)
-        {
-            rectTransform.anchorMin = min;
-            rectTransform.anchorMax = max;
-            rectTransform.offsetMin = Vector2.zero;
-            rectTransform.offsetMax = Vector2.zero;
         }
         #endregion
     }
