@@ -10,6 +10,7 @@ using UnityEngine.UI;
 using YARG.Core;
 using YARG.Core.Audio;
 using YARG.Core.Chart;
+using YARG.Core.Game;
 using YARG.Core.Input;
 using YARG.Core.Logging;
 using YARG.Input;
@@ -67,6 +68,9 @@ namespace YARG.Menu.DrumLessons
         // off than this, the audio was held up.
         private const double MAX_CLOCK_ERROR = 0.06;
         private const double CLOCK_START = 0.1;
+
+        // Long before an exercise, when the sticks only wait
+        private const double WAIT_TIME = -10;
         private const int MAX_CLOCK_SAMPLES = 1000;
 
         private static readonly Color OnTimeColor = new(0.1f, 0.65f, 0.3f, 1f);
@@ -94,6 +98,7 @@ namespace YARG.Menu.DrumLessons
         private TextMeshProUGUI _listenLabel;
         private RectTransform _strip;
         private DrumSheetView _sheet;
+        private DrumKitView _kit;
 
         private NavigationScheme _navigationScheme;
         private YargPlayer _player;
@@ -156,6 +161,7 @@ namespace YARG.Menu.DrumLessons
                 _player.DeviceInfo.SubscribeToGameplayInputs(OnInput);
             }
 
+            _kit.SetColors((_player?.ColorProfile ?? ColorProfile.Default).FourLaneDrums);
             Show();
             Navigator.Instance.PushScheme(_navigationScheme = CreateMenuScheme()).Forget();
 
@@ -178,6 +184,7 @@ namespace YARG.Menu.DrumLessons
 
             StopAudio();
             _state = State.Idle;
+            SetLabels(State.Idle);
             _player?.DeviceInfo?.UnsubscribeFromGameplayInputs(OnInput);
             _player = null;
             _progress = null;
@@ -224,6 +231,9 @@ namespace YARG.Menu.DrumLessons
                 exercise.TickEnd - 1, exercise.GetStickings());
             _sheet.ClearMarks();
             _sheet.Render(0);
+            _kit.SetExercise(exercise);
+            _kit.SetTempo(exercise, exercise.StartTempo);
+            _kit.Render(WAIT_TIME);
             ClearDots();
             RefreshProgress();
             ScrollToSelected();
@@ -350,6 +360,7 @@ namespace YARG.Menu.DrumLessons
 
             _tempo = tempo;
             _grader = new DrumExerciseGrader(exercise, tempo);
+            _kit.SetTempo(exercise, tempo);
             _clockSamples = 0;
             _sheet.ClearMarks();
             ClearDots();
@@ -419,6 +430,7 @@ namespace YARG.Menu.DrumLessons
             if (!isRunning)
             {
                 _sheet.Render(0);
+                _kit.Render(WAIT_TIME);
                 return;
             }
 
@@ -431,6 +443,7 @@ namespace YARG.Menu.DrumLessons
             double time = GetExerciseTime(InputManager.CurrentInputTime);
             double tick = _exercise.GetTick(time, _tempo);
             _sheet.Render(Math.Clamp(tick, 0, _exercise.TickEnd - 1));
+            _kit.Render(time);
 
             if (time < 0)
             {
@@ -703,7 +716,9 @@ namespace YARG.Menu.DrumLessons
             SetAnchors(_text.rectTransform, new(LEFT, 0.815f), new(RIGHT, 0.915f));
 
             _sheet = DrumSheetView.Create(transform, Font);
-            SetAnchors((RectTransform) _sheet.transform, new(LEFT, 0.335f), new(RIGHT, 0.8f));
+            SetAnchors((RectTransform) _sheet.transform, new(LEFT, 0.335f), new(0.7f, 0.8f));
+            _kit = DrumKitView.Create(transform);
+            SetAnchors((RectTransform) _kit.transform, new(0.71f, 0.335f), new(RIGHT, 0.8f));
 
             var strip = CreateImage("Timing", transform, StripColor);
             strip.raycastTarget = false;

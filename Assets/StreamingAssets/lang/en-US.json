@@ -1557,7 +1557,7 @@
             "NoDrumsHint": "You can read and listen to every lesson. To play them, add a profile for your drums in the Profiles menu, and connect your kit to it.",
             "PlayHint": "Wait for the count-in, then start on the 1.",
             "Legend": "Green is on time, blue early, orange late, and red missed.",
-            "ListenHint": "Follow the notes while you listen.",
+            "ListenHint": "Follow the notes while you listen. The yellow stick is in the right hand, and the purple one in the left. The higher a stick rises, the louder the next note.",
             "NothingPlayed": "No hits arrived",
             "Passed": {
                 "Same": "Passed!",
